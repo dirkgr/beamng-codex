@@ -1,0 +1,34 @@
+# BeamNG from Codex
+
+Start BeamNG.drive normally and enter single-player Freeroam. Open this project in Codex on the gaming PC. From your phone, use a remote Codex conversation connected to **this project on that PC**. The PC must be awake and able to run local commands.
+
+Try asking “What am I driving?”, “Put three square hay bales across the road 30 metres ahead”, or “Give me four traffic cars”. For towing, stop a hitch-equipped vehicle on clear ground and ask “Attach an empty utility trailer”. Ask “Remove those bales” to clean up.
+
+The [project skill](.agents/skills/beamng-drive/SKILL.md) describes the tools and limits. You can also invoke it by name with `$beamng-drive`. If the current chat predates the skill, [AGENTS.md](AGENTS.md) points to the same instructions for future sessions.
+
+## How it works
+
+Codex runs [beam.py](beam.py), a Python standard-library client. The [game extension](mod/lua/ge/extensions/codexdrive.lua) listens on `127.0.0.1:29841` while the mod is loaded. It checks a per-install key and rejects commands over ten seconds old. It accepts a fixed set of [game actions](mod/lua/ge/extensions/codexdrive/actions.lua). No extra background process, port forwarding or internet-facing game endpoint is needed. Keep the installed ZIP private because it contains the key. A process that can read that ZIP can issue game commands.
+
+Commands take effect relative to your vehicle when the game receives them. The client checks the result of asynchronous traffic, map and hitch operations. Use chat for setting up situations where a few seconds of delay is acceptable. Spawns follow the vehicle's heading in a straight line, so a row placed beyond a bend can land off the road. The game may adjust positions for obstacles or terrain.
+
+## Install, check or remove
+
+The installer targets `%USERPROFILE%\AppData\Local\BeamNG\BeamNG.drive\current\mods\codexdrive.zip`. Set `BEAMNG_USER` to a custom user folder containing `mods` if necessary. Run the following in PowerShell from this directory using Python 3.10 or newer.
+
+| When | Command |
+| --- | --- |
+| Install or update with the game closed | `python deploy.py install` |
+| Check the connection after reaching the menu | `python beam.py status` |
+| Show commands and options | `python beam.py --help` |
+| Remove the installed ZIP with the game closed | `python deploy.py uninstall` |
+
+Reinstalling rotates the key. The installer leaves unrelated archives alone and never edits Steam files. The skill and source stay in this repository after uninstalling.
+
+If the client cannot connect, check that the mod is active in BeamNG and that the game has reached its menu. Check `beamng.log` in the user folder for `codexdrive` and port 29841. A Codex sandbox may block loopback and require permission to run the client. If a request times out, use `status` or `nearby` to check the outcome before repeating it.
+
+## Verification
+
+Tested with BeamNG.drive 0.41.0.0 on Windows using Small Island, a D-Series pickup with the `d25_crew_4wd_A` configuration, and a `boxutility` trailer. Other vehicles need matching hitch nodes. The detach tool supports ordinary tow hitches, gooseneck, pintle and legacy fifth-wheel tags. Some specialized hitches require an in-game release.
+
+Run `python -m unittest -v` for offline tests. Set `$env:BEAMNG_LIVE='1'` in the same PowerShell session to include three read-only checks against the running game.

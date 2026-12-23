@@ -46,12 +46,12 @@ function M.onUpdate()
   end
 end
 
-function M.onInit() setExtensionUnloadMode(M, "manual") end
 function M.onExtensionUnloaded()
   if server then BNGWebWSServer.destroy(server) end
   server, key = nil, nil
 end
 M.onExtensionLoaded = start
+M.onLoadingScreenFadeout = actions.onFadeout
 M.onClientEndMission = actions.reset
 M.onVehicleDestroyed = actions.forget
 M.onVehicleSpawned = actions.forget

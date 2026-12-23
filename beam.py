@@ -1,0 +1,116 @@
+"""Send one command to the running BeamNG game on this computer."""
+
+import argparse
+import http.client
+import json
+import sys
+import time
+import zipfile
+
+from deploy import access_key, mod_path
+
+
+class GatewayError(Exception):
+    pass
+
+
+def request(action, **params):
+    key = access_key(mod_path())
+    body = json.dumps(dict(params, action=action, sent=int(time.time()), key=key), allow_nan=False)
+    conn = http.client.HTTPConnection("127.0.0.1", 29841, timeout=2)
+    try:
+        # Fail quickly if the game is offline or the sandbox blocks loopback.
+        # Once connected, allow time for loading meshes and maps.
+        conn.connect()
+        conn.sock.settimeout(90 if action == "freeroam" else 30)
+        conn.request("POST", "/codexdrive", body, {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        data = json.loads(response.read(1024 * 1024))
+        if not isinstance(data, dict):
+            raise GatewayError("Unexpected reply from the game")
+        if response.status != 200 or data.get("error"):
+            raise GatewayError(data.get("error", f"HTTP {response.status}"))
+        # The game's JSON encoder renders empty Lua arrays as {}.
+        for name in ("objects", "removed", "hitches", "configs", "nearby", "levels", "models"):
+            if data.get(name) == {}:
+                data[name] = []
+        return data
+    finally:
+        conn.close()
+
+
+def run(action, **params):
+    result = request(action, **params)
+    if action not in ("traffic", "attach", "detach", "freeroam"):
+        return result
+    # Physics, world loading and traffic all complete on future frames.
+    end = time.monotonic() + {"traffic": 35, "freeroam": 90}.get(action, 6)
+    while time.monotonic() < end:
+        time.sleep(0.4)
+        state = request("status")
+        if (action == "freeroam" and not state.get("loading")
+                and state.get("mode") == "freeroam" and state.get("player")):
+            return state
+        if action == "attach" and state.get("trailer") == result["attaching"]:
+            return dict(attached=state["trailer"], hitch=result["hitch"])
+        if action == "detach" and state.get("trailer") is False:
+            return dict(detached=result["detaching"])
+        if action == "traffic":
+            traffic = state.get("traffic", {})
+            if traffic.get("active") == params["count"] and traffic["state"] in ("on", "off"):
+                return traffic
+    raise GatewayError(f"Unconfirmed {result}. Check status before retrying.")
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("status", help="Read player, hitch, trailer, traffic and gateway objects")
+    actions.add_parser("nearby", help="Locate vehicles and props relative to the player").add_argument(
+        "radius", type=float, nargs="?", default=50)
+    actions.add_parser("levels", help="List installed maps")
+    actions.add_parser("pause", help="Pause physics")
+    actions.add_parser("resume", help="Resume physics")
+    actions.add_parser("models", help="List installed model keys")
+    actions.add_parser("configs", help="List configuration keys").add_argument("model")
+    actions.add_parser("freeroam", help="Start a map from the menu").add_argument("level")
+    actions.add_parser("traffic", help="Replace AI traffic with 0-20 vehicles").add_argument("count", type=int)
+    actions.add_parser("detach", help="Release the player's trailer")
+    attach = actions.add_parser("attach", help="Hitch a fresh trailer or an existing trailer by ID")
+    source = attach.add_mutually_exclusive_group()
+    source.add_argument("model", nargs="?")
+    source.add_argument("--id", type=int)
+    attach.add_argument("--config")
+    clear = actions.add_parser("clear", help="Remove gateway spawns except player and coupled vehicles")
+    clear.add_argument("id", type=int, nargs="?")
+    spawn = actions.add_parser("spawn", help="Place a centered row relative to the player, in metres")
+    spawn.add_argument("model")
+    spawn.add_argument("--config")
+    spawn.add_argument("--ahead", type=float, default=20, help="Negative for behind")
+    spawn.add_argument("--right", type=float, default=0, help="Negative for left")
+    spawn.add_argument("--count", type=int, default=1)
+    spawn.add_argument("--spacing", type=float, default=3)
+    spawn.add_argument("--along", action="store_true", help="Line up front to back")
+    spawn.add_argument("--enter", action="store_true", help="Switch into the new vehicle")
+    args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
+    if args["action"] == "attach":
+        if "id" not in args:
+            args.setdefault("model", "boxutility")
+        elif "config" in args:
+            parser.error("--config requires a new trailer")
+    return args
+
+
+def main():
+    try:
+        print(json.dumps(run(**parse(sys.argv[1:])), indent=2))
+    except FileNotFoundError:
+        sys.exit(f"Missing mod at {mod_path()}. Run python deploy.py install first.")
+    except (OSError, http.client.HTTPException) as exc:
+        sys.exit(f"Cannot reach BeamNG ({exc}). Check the game and mod, then check status before retrying.")
+    except (GatewayError, ValueError, zipfile.BadZipFile) as exc:
+        sys.exit(str(exc))
+
+
+if __name__ == "__main__":
+    main()

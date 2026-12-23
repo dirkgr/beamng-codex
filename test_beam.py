@@ -1,0 +1,84 @@
+"""Offline checks for the package lifecycle and command confirmations."""
+
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import beam
+import deploy
+
+
+class PackageTests(unittest.TestCase):
+    def test_deploy_rotate_and_remove(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / deploy.NAME
+            deploy.deploy(path)
+            first = deploy.access_key(path)
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(archive.read("lua/ge/extensions/codexdrive.lua"),
+                                 (deploy.SOURCE / "lua/ge/extensions/codexdrive.lua").read_bytes())
+                self.assertIn("scripts/codexdrive/modScript.lua", archive.namelist())
+                self.assertIn("lua/ge/extensions/codexdrive/actions.lua", archive.namelist())
+            deploy.deploy(path)
+            self.assertNotEqual(first, deploy.access_key(path))
+            deploy.deploy(path, remove=True)
+            self.assertFalse(path.exists())
+
+    def test_foreign_archive_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / deploy.NAME
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("foreign.lua", "return {}")
+            original = path.read_bytes()
+            for remove in (False, True):
+                with self.assertRaises(ValueError):
+                    deploy.deploy(path, remove=remove)
+                self.assertEqual(original, path.read_bytes())
+
+
+class CommandTests(unittest.TestCase):
+    def test_existing_trailer_has_no_model(self):
+        self.assertEqual(beam.parse(["attach", "--id", "42"]), {"action": "attach", "id": 42})
+        self.assertEqual(beam.parse(["attach"])["model"], "boxutility")
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_wait_for_specific_trailer(self, request, sleep):
+        request.side_effect = [{"attaching": 50, "hitch": "tow_hitch"},
+                               {"trailer": 42}, {"trailer": 50}]
+        self.assertEqual(beam.run("attach", id=50)["attached"], 50)
+        self.assertEqual([c.args[0] for c in request.call_args_list], ["attach", "status", "status"])
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_wait_for_ui(self, request, sleep):
+        state = {"mode": "freeroam", "player": {"id": 3}}
+        request.side_effect = [{"loading": "small_island"}, dict(state, loading=True),
+                               dict(state, loading=False)]
+        self.assertFalse(beam.run("freeroam", level="small_island")["loading"])
+
+    @patch("beam.time.monotonic", side_effect=[0, 40])
+    @patch("beam.request", return_value={"requested": 4})
+    def test_timeout_does_not_repeat_command(self, request, clock):
+        with self.assertRaisesRegex(beam.GatewayError, "Unconfirmed"):
+            beam.run("traffic", count=4)
+        request.assert_called_once_with("traffic", count=4)
+
+
+@unittest.skipUnless(os.environ.get("BEAMNG_LIVE") == "1", "requires the running mod")
+class LiveReadTests(unittest.TestCase):
+    def test_status(self):
+        self.assertIn("mode", beam.request("status"))
+
+    @patch("beam.access_key", return_value="wrong-key")
+    def test_rejects_wrong_key(self, key):
+        with self.assertRaisesRegex(beam.GatewayError, "Access denied"):
+            beam.request("status")
+
+    @patch("beam.time.time", return_value=1)
+    def test_rejects_expired_request(self, now):
+        with self.assertRaisesRegex(beam.GatewayError, "Stale command"):
+            beam.request("status")

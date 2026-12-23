@@ -1,0 +1,29 @@
+---
+name: beamng-drive
+description: Control the running BeamNG.drive game on this PC from chat. Use for live Freeroam requests such as placing props, adding traffic, hitching trailers, spawning vehicles or checking what's nearby. Skip for general gameplay advice or mod development.
+---
+
+Run `python beam.py` from the BeamNG Plugin repository root with one of the subcommands below. This talks to localhost on the gaming PC. When Codex blocks loopback networking, use its normal permission flow for the client. No game console, public server or phone-side script is needed.
+
+Use `status` for context when needed. It reports player ID, speed in m/s, hitches, attached trailer ID, active traffic and gateway objects. A clear placement request can go straight to `spawn`. Positions are measured at execution. Keep replies short while the player drives.
+
+| Request | Example arguments after `python beam.py` |
+| --- | --- |
+| Find a prop, vehicle or variant | `models`, `configs haybale` |
+| See objects within 60 m | `nearby 60` |
+| Three square bales across the road | `spawn haybale --config square --count 3 --ahead 35 --spacing 3` |
+| Five cones along the left side | `spawn cones --count 5 --along --ahead 30 --right -3 --spacing 6` |
+| Spawn and drive a tow-equipped pickup | `spawn pickup --config d25_crew_4wd_A --ahead 12 --enter` |
+| Hitch a new utility trailer | `attach boxutility` |
+| Hitch an existing trailer | `attach --id 1234` using the actual ID from `nearby` |
+| Release the trailer | `detach` |
+| Set traffic to six or stop traffic | `traffic 6` or `traffic 0` |
+| Pause or resume physics | `pause` or `resume` |
+| Remove one gateway spawn | `clear 1234` using the actual ID |
+| List maps or load from the main menu | `levels` or `freeroam small_island` |
+
+- Distances are metres. Negative ahead means behind and negative right means left. Rows are centered on the requested point. BeamNG can shift spawns for clearance. Use `nearby` to check exact placement.
+- Keep the current car unless asked to switch. Omit `--enter` for normal placements. Spawn 1–12 items per call. Use returned IDs to undo just the requested objects. Bare `clear` removes all eligible gateway spawns, skipping the player and coupled objects.
+- Traffic replaces the AI group, up to 20 vehicles. For a relative change, check the active count first. Traffic is separate from `clear`.
+- Hitch while stopped with physics running. If the car lacks a hitch, explain and offer the pickup. Existing trailer IDs move that trailer to the player. Avoid spawning a duplicate when a trailer is already present.
+- The client waits for traffic, map and coupling confirmation. If a call times out, check `status` and `nearby` before taking further action. A trailer may have spawned without latching. Report any unconfirmed outcome clearly.

@@ -1,6 +1,7 @@
 -- All coordinates are metres in the player's frame at execution time.
 local M = {}
 local owned = {}
+local loading = false
 local function check(value, message)
   if not value then error(message, 0) end
   return value
@@ -41,7 +42,8 @@ local function hitches(id)
 end
 
 local function status(veh)
-  local result = {mode = core_gamestate.state.state or "menu", objects = {}}
+  local result = {mode = core_gamestate.state.state or "menu", objects = {},
+    loading = loading, physicsRunning = be:getPhysicsRunning()}
   if getMissionFilename() ~= "" then result.level = getCurrentLevelIdentifier() end
   if veh then
     result.player = info(veh)
@@ -58,6 +60,23 @@ local function status(veh)
     if obj then table.insert(result.objects, info(obj)) end
   end
   return result
+end
+
+local function nearby(veh, data)
+  local radius = number(data.radius, 1, 500)
+  local found = {}
+  local dir = veh:getDirectionVector()
+  local right = dir:cross(veh:getDirectionVectorUp())
+  for _, obj in ipairs(getAllVehicles()) do
+    local delta = obj:getPosition() - veh:getPosition()
+    if obj:getID() ~= veh:getID() and obj:getActive() and delta:length() <= radius then
+      local item = info(obj)
+      item.ahead, item.right = delta:dot(dir), delta:dot(right)
+      item.owned = owned[item.id] == true
+      table.insert(found, item)
+    end
+  end
+  return {nearby = found}
 end
 
 local function spawnOne(veh, data, ahead, right, enter)
@@ -82,17 +101,16 @@ local function place(veh, data)
   local right = number(data.right, -500, 500)
   local spacing = number(data.spacing, 0.5, 50)
   check(not data.enter or count == 1, "Enter only one vehicle")
-  local ids = {}
+  local ids, positions = {}, {}
   for i = 1, count do
     local offset = (i - (count + 1) / 2) * spacing
     local x = ahead + (data.along and offset or 0)
     local y = right + (data.along and 0 or offset)
     check(x*x + y*y >= 9, "Keep spawns at least 3 m away")
+    positions[i] = {x, y}
   end
-  for i = 1, count do
-    local offset = (i - (count + 1) / 2) * spacing
-    local obj = spawnOne(veh, data, ahead + (data.along and offset or 0),
-      right + (data.along and 0 or offset), data.enter == true)
+  for _, pos in ipairs(positions) do
+    local obj = spawnOne(veh, data, pos[1], pos[2], data.enter == true)
     table.insert(ids, obj:getID())
   end
   return {spawned = ids}
@@ -107,7 +125,8 @@ local function attach(veh, data)
   local trailer
   if data.id then
     trailer = check(getObjectByID(number(data.id, 1, 2147483647, true)), "Trailer not found")
-    check(trailer:getID() ~= id and modelInfo(trailer:getJBeamFilename()).model.Type == "Trailer",
+    check(trailer:getClassName() == "BeamNGVehicle" and trailer:getActive() and trailer:getID() ~= id
+      and modelInfo(trailer:getJBeamFilename()).model.Type == "Trailer",
       "Select a trailer other than the player")
     check(not next(core_vehicles.vehsCouplings[data.id] or {}), "Trailer already coupled")
     check(trailer:getVelocity():length() < 0.5, "Stop the trailer first")
@@ -173,10 +192,16 @@ local function detach(veh)
   return {detaching = link.trailerId}
 end
 
-local commands = {spawn = place, clear = clear, traffic = traffic, attach = attach, detach = detach}
+local commands = {spawn = place, clear = clear, traffic = traffic, attach = attach,
+  detach = detach, nearby = nearby}
 function M.run(data)
   local veh = getPlayerVehicle(0)
   if data.action == "status" then return status(veh) end
+  if data.action == "levels" then
+    local levels = {}
+    for _, level in ipairs(core_levels.getList()) do table.insert(levels, level.levelName) end
+    return {levels = levels}
+  end
   if data.action == "models" then
     return {models = tableKeysSorted(core_vehicles.getModelsData())}
   end
@@ -189,16 +214,38 @@ function M.run(data)
   end
   check(not multiplayer_vehicleSync and not (career_career and career_career.isActive()),
     "Single-player Freeroam only")
+  check(not loading, "Map still loading")
   if data.action == "freeroam" then
     check(getMissionFilename() == "", "Return to the main menu first")
-    check(freeroam_freeroam.startFreeroamByName(identifier(data.level)), "Unknown level")
+    local level = identifier(data.level)
+    -- The fadeout hook can run inside startFreeroamByName before it returns.
+    loading = true
+    local ok, started = pcall(freeroam_freeroam.startFreeroamByName, level)
+    if not ok or not started then
+      loading = false
+      error(ok and "Unknown level" or tostring(started), 0)
+    end
     return {loading = data.level}
   end
-  local fn = check(commands[data.action], "Unknown command")
   check(veh and core_gamestate.state.state == "freeroam", "Enter Freeroam with a vehicle first")
+  if data.action == "pause" or data.action == "resume" then
+    be:setPhysicsRunning(data.action == "resume")
+    return {physicsRunning = be:getPhysicsRunning()}
+  end
+  if data.action == "attach" or data.action == "detach" then
+    check(be:getPhysicsRunning(), "Unpause physics for coupling")
+  end
+  local fn = check(commands[data.action], "Unknown command")
   return fn(veh, data)
 end
 
+function M.onFadeout()
+  if loading then
+    loading = false
+    extensions.ui_router.navigate("play")
+  end
+end
+
 function M.forget(id) owned[id] = nil end
-function M.reset() owned = {} end
+function M.reset() owned, loading = {}, false end
 return M
