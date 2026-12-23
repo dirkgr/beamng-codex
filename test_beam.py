@@ -72,6 +72,17 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_door_keeps_initial_target_and_checks_all_gaps(self, request, sleep):
+        start = {"id": 7, "gaps": {"a": 1, "b": 1}}
+        closed = {"id": 7, "gaps": {"a": 0, "b": 0.02}}
+        request.side_effect = [start, start, {"id": 7, "gaps": {"a": 0, "b": 0.3}}, closed]
+        self.assertEqual(beam.run(**beam.parse(["door", "--close", "a", "b"])), closed)
+        self.assertEqual(request.call_args_list[1].kwargs,
+                         {"id": 7, "operation": "close", "names": ["a", "b"]})
+        request.assert_called_with("door", id=7)
+
     def test_build_arguments(self):
         args = beam.parse(["spawn", "van", "--config", "deliverytruck", "--part", "door=",
                            "--part", "turbo=race", "--copy", "race:motor,ecu", "--var", "boost=12.3"])

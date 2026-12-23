@@ -60,7 +60,28 @@ def add_trailer():
     raise GatewayError("Only the dolly was attached. Check train before retrying.")
 
 
+def door(id=None, operation=None, names=None):
+    state = request("door", **({"id": id} if id is not None else {}))
+    if not operation:
+        return state
+    if not names or not set(names).issubset(state["gaps"]):
+        raise GatewayError(f"Choose installed door names from {state['gaps']}")
+    target = state["id"]
+    request("door", id=target, operation=operation, names=names)
+    for _ in range(16):
+        time.sleep(0.25)
+        state = request("door", id=target)
+        if state["id"] != target or not set(names).issubset(state["gaps"]):
+            raise GatewayError("Door target changed during verification")
+        gaps = [state["gaps"][name] for name in names]
+        if (operation == "open" and min(gaps) >= 0.15) or (operation == "close" and max(gaps) <= 0.04):
+            return state
+    raise GatewayError(f"Door {operation} unconfirmed. Latch gaps in metres: {state}")
+
+
 def run(action, **params):
+    if action == "door":
+        return door(**params)
     if action == "parts":
         find = params.pop("find", "").casefold()
         result = request(action, **params)
@@ -231,6 +252,11 @@ def parse(argv):
         "--open", action="store_true", help="Open both rear doors")
     actions.add_parser("vandoors", help="Check H-Series doors and XL cargo inside").add_argument(
         "--open", action="store_true", help="Open both rear doors on the active box van")
+    door_cmd = actions.add_parser("door", help="List latch gaps or operate installed doors by name")
+    door_cmd.add_argument("--id", type=int, help="Vehicle ID (default player)")
+    operation = door_cmd.add_mutually_exclusive_group()
+    for verb in ("open", "close"):
+        operation.add_argument("--" + verb, nargs="+", metavar="NAME")
     actions.add_parser("camera", help="Read camera or set orbit distance in metres").add_argument(
         "--distance", type=float)
     train = actions.add_parser("train", help="Inspect the coupled road train")
@@ -264,6 +290,10 @@ def parse(argv):
     spawn.add_argument("--along", action="store_true", help="Line up front to back")
     spawn.add_argument("--enter", action="store_true", help="Switch into the new vehicle")
     args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
+    if args["action"] == "door":
+        for verb in ("open", "close"):
+            if verb in args:
+                args.update(operation=verb, names=args.pop(verb))
     if args["action"] == "parts":
         if ("model" in args) != ("config" in args) or ("model" in args and "slot" in args):
             parser.error("Specify both --model and --config for a stock build, or use --slot live")

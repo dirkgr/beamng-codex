@@ -142,3 +142,26 @@ class GatewayTests(unittest.TestCase):
             with self.assertRaises(LuaError):
                 self.run_lua(**dict(dict(config="base", payload=960), **opts))
         self.assertEqual(self.lua.eval("#fleet"), 1)
+
+    def test_door_discovery_and_validated_commands(self):
+        self.lua.execute("""
+          local v = bundle.vdata
+          v.nodes={{name="a",cid=0},{name="b",cid=1}}
+          function player:getNodePosition(i) return vec3(i*gap,0,0) end
+          gap=0
+          v.controller={{name="door_FL_coupler",fileName="advancedCouplerControl"},
+                        {name="towCoupler",fileName="advancedCouplerControl"}}
+          v.door_FL_coupler={couplerNodes={{"cid1","cid2"},{"a","b"}}}
+          v.towCoupler=v.door_FL_coupler
+        """)
+        name = "door_FL_coupler"
+        self.assertEqual(dict(self.run_lua("door").gaps), {name: 0})
+        for wrong in ["towCoupler", 'door");other()', name]:
+            with self.assertRaises(LuaError):
+                self.run_lua("door", id=1, names=[name, wrong], operation="open")
+            self.assertIsNone(self.lua.globals().lastCommand)
+        self.run_lua("door", id=1, names=[name], operation="open")
+        self.assertIn(".detachGroup()", self.lua.globals().lastCommand)
+        self.lua.globals().gap = 0.62
+        self.run_lua("door", id=1, names=[name], operation="close")
+        self.assertIn(".tryAttachGroupImpulse()", self.lua.globals().lastCommand)
