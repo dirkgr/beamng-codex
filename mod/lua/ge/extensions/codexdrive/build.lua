@@ -1,5 +1,6 @@
 -- Only read model-local .pc files. Never accept a path, a Lua expression or a raw config.
 local M = {}
+local payload = require("codexdrive/payload")
 
 local function key(s)
   if type(s) ~= "string" or #s > 120 or not s:match("^[%w_%- ]+$") then
@@ -63,7 +64,7 @@ function M.inspect(obj, data)
 end
 
 function M.prepare(data)
-  if not (data.parts or data.vars or data.copy) then return data.config end
+  if not (data.parts or data.vars or data.copy or data.payload) then return data.config end
   local cfg = stock(data.model, data.config)
   local expected = {parts = {}, vars = {}}
   local function assign(slot, part)
@@ -85,10 +86,18 @@ function M.prepare(data)
         or not (math.abs(val) <= 1e9) then error("Expected a numeric tuning variable", 0) end
     cfg.vars[name], expected.vars[name] = val, val
   end
+  if data.payload then expected.payload = payload.load(cfg, data.model, data.payload, expected) end
   return cfg, expected
 end
 
 function M.verify(obj, expected)
+  if expected.payload then
+    local actual = payload.inspect(obj)
+    if actual.kg ~= expected.payload.kg or actual.boxes ~= expected.payload.boxes then
+      error("XL load did not fit. Use an empty box body with compatible cargo slots", 0)
+    end
+    expected.payload = actual
+  end
   local bundle = core_vehicle_manager.getVehicleData(obj:getID())
   local parts, vars = selected(bundle), variables(bundle)
   for slot, value in pairs(expected.parts) do

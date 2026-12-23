@@ -276,6 +276,7 @@ function M.run(data)
   end
   check(veh and core_gamestate.state.state == "freeroam", "Enter Freeroam with a vehicle first")
   if data.action == "parts" then return build.inspect(target(veh, data.id), data) end
+  if data.action == "payload" then return require("codexdrive/payload").inspect(target(veh, data.id)) end
   if data.action == "pause" or data.action == "resume" then
     be:setPhysicsRunning(data.action == "resume")
     return {physicsRunning = be:getPhysicsRunning()}

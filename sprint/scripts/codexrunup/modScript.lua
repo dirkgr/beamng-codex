@@ -1,6 +1,7 @@
 -- Loaded T-Series at the start of the Hirochi finish straight.
 if not FS:fileExists("/lua/ge/extensions/codexdrive/actions.lua") then return end
 local actions = require("codexdrive/actions")
+local payload = require("codexdrive/payload")
 if actions.sprintInstalled == 2 then return end
 local base = actions.run
 local line = vec3(-402.287415, 244.471298, 24.9909)
@@ -23,37 +24,25 @@ local function build()
   end
   cfg.vars["$n2o_power"] = drag.vars["$n2o_power"]
   cfg.vars["$n2o_rpm"] = drag.vars["$n2o_rpm"]
-  parts.us_semi_cargobox_load = "us_semi_cargobox_cargo_load_box_10XL"
-  for _, slot in ipairs({"FA","FB","FC","FD","A","B","RA","RB","RC","RD"}) do
-    local key = "cargo_load_box_XL_" .. slot .. "_90deg"
-    parts[key] = key
-    cfg.vars["$box_" .. slot .. "_weight"] = 800
-  end
+  payload.load(cfg, "us_semi", 8000)
   return cfg
 end
 
 local function inspect(veh)
   local bundle = core_vehicle_manager.getVehicleData(veh:getID())
   local v = bundle.vdata
-  local mass, cargo, count = 0, 0, 0
+  local load = payload.inspect(veh)
   local fitted = {}
   local chosen = {}
   for _, name in pairs(bundle.chosenParts or {}) do chosen[name] = true end
-  for _, n in pairs(v.nodes) do
-    mass = mass + (n.nodeWeight or 0)
-    if type(n.name) == "string" and n.name:match("^box_[FR]?[A-D]_6$") then
-      count = count + 1
-      cargo = cargo + n.nodeWeight - 1.7
-    end
-  end
   for _, part in ipairs({"us_semi_engine_V8", "us_semi_turbo_large_race", "us_semi_transmission_5A",
       "us_semi_converter_hi", "n2o_system", "n2o_bottle_20lb"}) do
     if chosen[part] or (v.activePartsData and v.activePartsData[part]) then table.insert(fitted, part) end
   end
   local distance = line - veh:getPosition()
-  return {id = veh:getID(), model = veh:getJBeamFilename(), parts = fitted, boxes = count,
+  return {id = veh:getID(), model = veh:getJBeamFilename(), parts = fitted, boxes = load.boxes,
     distanceToLine = distance:length(),
-    cargoKg = math.floor(cargo + 0.5), totalKg = math.floor(mass + 0.5),
+    cargoKg = load.kg, totalKg = load.totalKg,
     runup = distance:dot(dir), lateral = distance:dot(across),
     heading = veh:getDirectionVector():dot(dir), speed = veh:getVelocity():length()}
 end

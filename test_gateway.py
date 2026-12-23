@@ -110,3 +110,35 @@ class GatewayTests(unittest.TestCase):
             with self.assertRaises(LuaError):
                 self.run_lua(config="base", enter=True, **opts)
             self.assertTrue(self.lua.eval("player==fleet[1] and #fleet==1"))
+
+    def test_xl_distribution_and_load_readback(self):
+        self.lua.execute("""
+          function jsonReadFile(path)
+            return {parts={dryvan=path:match("dryvan/(%w+).pc") and "dryvan_"..path:match("dryvan/(%w+).pc")}}
+          end
+          local original=core_vehicles.spawnNewVehicle
+          function core_vehicles.spawnNewVehicle(model, opts)
+            bundle.vdata.nodes={}
+            for name, value in pairs(opts.config.vars) do
+              local id=name:match("^%$box_(%u+)_weight$")
+              assert(opts.config.parts["cargo_load_box_XL_"..id.."_90deg"])
+              table.insert(bundle.vdata.nodes,{name="box_"..id.."_6",nodeWeight=value+1.7})
+            end
+            return original(model,opts)
+          end
+        """)
+        for model, cfg, count in [("van", "deliverytruck", 6), ("us_semi", "t83s_cargobox", 10),
+                                  ("dryvan", "28ft", 6), ("dryvan", "48ft", 8), ("dryvan", "53ft", 8)]:
+            kg = count * 800 - 1
+            row = self.run_lua(model=model, config=cfg, payload=kg)
+            self.assertEqual(row.objects[1].applied.payload.boxes, count)
+            self.assertEqual(self.run_lua("payload", id=row.spawned[1]).kg, kg)
+            with self.assertRaises(LuaError):
+                self.run_lua(model=model, config=cfg, payload=kg + 2)
+
+    def test_reject_missing_or_conflicting_loads(self):
+        self.lua.execute("function jsonReadFile(path) return {parts={}} end")
+        for opts in [{}, {"vars": {"$box_A_weight": 9}}, {"payload": 0}]:
+            with self.assertRaises(LuaError):
+                self.run_lua(**dict(dict(config="base", payload=960), **opts))
+        self.assertEqual(self.lua.eval("#fleet"), 1)

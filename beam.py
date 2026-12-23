@@ -189,7 +189,7 @@ def parse_build(parser, args):
                 parser.error("--copy expects CONFIG:SLOT[,SLOT...]")
             donors.append(dict(config=config, slots=slots.split(",")))
         args["copy"] = donors
-    if args.keys() & {"parts", "vars", "copy"} and not args.get("config"):
+    if args.keys() & {"parts", "vars", "copy", "payload"} and not args.get("config"):
         parser.error("Specify a base --config for custom builds")
 
 
@@ -208,6 +208,8 @@ def parse(argv):
     actions.add_parser("resume", help="Resume physics")
     actions.add_parser("models", help="List installed model keys")
     actions.add_parser("configs", help="List configuration keys").add_argument("model")
+    actions.add_parser("payload", help="Read configured XL box count and weight").add_argument(
+        "--id", type=int, help="Vehicle ID (default player)")
     parts = actions.add_parser("parts", help="Inspect installed parts, tuning or a stock build")
     source = parts.add_mutually_exclusive_group()
     source.add_argument("--id", type=int, help="Vehicle ID (default player)")
@@ -247,6 +249,7 @@ def parse(argv):
     spawn.add_argument("--copy", action="append", metavar="CONFIG:SLOT[,SLOT...]",
                        help="Copy named slots from another configuration of this model")
     spawn.add_argument("--var", action="append", metavar="NAME=NUMBER", help="Repeatable tuning override")
+    spawn.add_argument("--payload", type=int, metavar="KG", help="Total XL cargo on an empty box body")
     frame = spawn.add_mutually_exclusive_group()
     frame.add_argument("--at", nargs=3, type=float, metavar=("X", "Y", "Z"))
     frame.add_argument("--anchor", type=int, help="Reference vehicle ID (defaults to player)")

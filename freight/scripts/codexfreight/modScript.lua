@@ -1,6 +1,7 @@
 -- Release an entire articulated train and spawn a stock box van with XL cargo.
 if not FS:fileExists("/lua/ge/extensions/codexdrive/actions.lua") then return end
 local actions = require("codexdrive/actions")
+local payload = require("codexdrive/payload")
 if actions.freightInstalled then return end
 local base = actions.run
 local released = {}
@@ -39,33 +40,14 @@ local function checkRelease()
   return {checked = #released, connected = remaining}
 end
 
-local function payload(veh)
-  local v = core_vehicle_manager.getVehicleData(veh:getID())
-  local mass, count = 0, 0
-  for _, n in pairs(v.vdata.nodes) do
-    if type(n.name) == "string" and n.name:match("^box_[A-F]_6$") then
-      mass = mass + n.nodeWeight - 1.7
-      count = count + 1
-    end
-  end
-  return {id = veh:getID(), model = veh:getJBeamFilename(), boxes = count,
-    kg = math.floor(mass + 0.5), body = v.config.parts and v.config.parts.van_upfit_heavy}
-end
-
 local function heavyVan(data)
   local player = getPlayerVehicle(0)
-  if not data.spawn then return payload(player) end
+  if not data.spawn then return payload.inspect(player) end
   local ahead, right = data.ahead, data.right
   if type(ahead) ~= "number" or type(right) ~= "number" or math.abs(ahead) > 100 or
     math.abs(right) > 50 or ahead*ahead + right*right < 36 then error("Invalid van offset", 0) end
   local cfg = jsonReadFile("/vehicles/van/deliverytruck.pc")
-  cfg.parts.van_cargobox_load_F = "van_cargobox_load_F_cargo_load_box_4XL"
-  cfg.parts.van_cargobox_load_R = "van_cargobox_load_R_cargo_load_box_2XL"
-  for box in ("ABCDEF"):gmatch(".") do
-    local part = "cargo_load_box_XL_" .. box .. "_90deg"
-    cfg.parts[part] = part
-    cfg.vars["$box_" .. box .. "_weight"] = 800
-  end
+  payload.load(cfg, "van", 4800)
   local dir, up = player:getDirectionVector(), player:getDirectionVectorUp()
   local van = core_vehicles.spawnNewVehicle("van", {
     config = cfg, autoEnterVehicle = false, removeTraffic = false,
@@ -73,7 +55,7 @@ local function heavyVan(data)
     rot = quatFromDir(dir, up)
   })
   if not van then error("Van spawn failed", 0) end
-  local result = payload(van)
+  local result = payload.inspect(van)
   if result.kg ~= 4800 or result.boxes ~= 6 then
     van:delete()
     error("Cargo verification failed: " .. jsonEncode(result), 0)
