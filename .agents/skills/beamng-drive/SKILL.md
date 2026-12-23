@@ -1,6 +1,6 @@
 ---
 name: beamng-drive
-description: Control the running BeamNG.drive game on this PC from chat. Use for live Freeroam requests such as placing props, adding traffic, hitching trailers, spawning vehicles or checking what's nearby. Skip for general gameplay advice or mod development.
+description: Control the running BeamNG.drive game on this PC from chat. Use for live Freeroam requests such as customizing engines and cargo, placing props at coordinates, operating doors, adding traffic, hitching trailers or checking what's nearby. Skip for general gameplay advice or mod development.
 ---
 
 Run `python beam.py` from the BeamNG Plugin repository root with one of the subcommands below. This talks to localhost on the gaming PC. When Codex blocks loopback networking, use its normal permission flow for the client. No game console, public server or phone-side script is needed.
@@ -39,3 +39,14 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 - The client waits for traffic, map and coupling confirmation. If a call times out, check `status` and `nearby` before taking further action. A trailer may have spawned without latching. Report any unconfirmed outcome clearly.
 
 - For a road train, inspect `train` first. A fifthwheel_v2 tractor takes a 28 ft dry van directly. Its rear pintle hitch takes a converter dolly and another van. Use `train --add` once per additional van while stopped with clear space behind the tail. Verify the full chain before reporting success.
+
+## Compose new setups
+
+Prefer existing tools over new Lua. Use IDs from the current session. Run `status` or `nearby` to identify objects and read position and heading. For a connected trailer use its ID from `train`. Replace example ID 1234 with the real ID. These commands work with the main gateway alone.
+
+- Inspect `parts` for the player, `parts --id 1234 --find engine` for a vehicle, `parts --id 1234 --slot van_engine` for slot candidates, or `parts --model us_semi --config t83_drag --find turbo` for stock parts. Use raw tuning units and the reported ranges.
+- Start a new build with `spawn MODEL --config CONFIG` or `spawn MODEL --like 1234` to copy parts and tuning of a live vehicle of that model. This leaves the original intact. Use `--enter` only when the player wants to drive the new vehicle. Copying does not carry over damage, paint or attachments.
+- Combine repeatable `--part SLOT=PART`, `--part SLOT=` for removal, `--var NAME=NUMBER`, and `--copy CONFIG:SLOT,SLOT` for donor parts of the same model. Try `spawn us_semi --config t83s_cargobox --copy t83_drag:us_semi_engine,us_semi_turbo_large,us_semi_engine_ecu_large --payload 7500 --enter`. Check the returned applied settings and player ID. A failed verification removes the batch before entry.
+- Add `--payload KG` to an empty box body. For `van --config deliverytruck` and `dryvan --config 28ft` use 1–4800 kg, for `us_semi --config t83s_cargobox` use 1–8000, for `dryvan --config 48ft` or `53ft` use 1–6400. To hitch a loaded trailer spawn it separately and use `attach --id` with its returned ID. `payload --id 1234` reports configured XL load even after a spill. Use `vandoors` for a physical check in an H-Series.
+- For a specific door use `door` or `door --id 1234`, then pass the exact names to `door --id 1234 --open cargoDoorRLCoupler cargoDoorRRCoupler` or `--close`. Check latch gaps. A small gap alone cannot prove a damaged door locked.
+- Add `--anchor 1234` to position relative to another vehicle. Adjust height with `--up` and rotate clockwise with `--yaw`. For example `spawn dryvan --config 53ft --anchor 1234 --ahead 70 --yaw 90`. To place at known world coordinates use `--at X Y Z --heading DEG --level MAP` instead of relative options. Heading is clockwise from +Y toward +X. Check the returned position and heading. The reference point can be offset from the center.

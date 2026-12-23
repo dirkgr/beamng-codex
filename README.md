@@ -10,7 +10,7 @@ The [project skill](.agents/skills/beamng-drive/SKILL.md) describes the tools an
 
 Codex runs [beam.py](beam.py), a Python standard-library client. The [game extension](mod/lua/ge/extensions/codexdrive.lua) listens on `127.0.0.1:29841` while the mod is loaded. It checks a per-install key and rejects commands over ten seconds old. It accepts a fixed set of [game actions](mod/lua/ge/extensions/codexdrive/actions.lua). No extra background process, port forwarding or internet-facing game endpoint is needed. Keep the installed ZIP private because it contains the key. A process that can read that ZIP can issue game commands.
 
-Commands take effect relative to your vehicle when the game receives them. The client checks the result of asynchronous traffic, map and hitch operations. Use chat for setting up situations where a few seconds of delay is acceptable. Spawns follow the vehicle's heading in a straight line, so a row placed beyond a bend can land off the road. The game may adjust positions for obstacles or terrain.
+Commands take effect when the game receives them. The client checks asynchronous traffic, map, door and hitch operations. Use chat for setting up situations where a few seconds of delay is acceptable.
 
 ## Install, check or remove
 
@@ -24,6 +24,57 @@ The installer targets `%USERPROFILE%\AppData\Local\BeamNG\BeamNG.drive\current\m
 | Remove the installed ZIP with the game closed | `python deploy.py uninstall` |
 
 Reinstalling rotates the key. The installer leaves unrelated archives alone and never edits Steam files. The skill and source stay in this repository after uninstalling.
+
+## Combine parts, cargo and placement
+
+The main gateway includes these tools. Try asking “Give me a copy of this van with a 5.5 L V8 and 3,900 kg of cargo” or “Park an empty 53 ft trailer sideways 70 metres ahead of the lead truck.” The examples below use PowerShell. Substitute IDs from `status` or `nearby` for 1234.
+
+### Find parts and build a vehicle
+
+```powershell
+python beam.py parts --find engine
+python beam.py parts --id 1234 --slot van_engine
+python beam.py parts --model us_semi --config t83_drag --find turbo
+python beam.py spawn van --config deliverytruck --part van_engine=van_engine_v8_5.5 --var tirepressure_F=48 --payload 3900 --enter
+python beam.py spawn us_semi --config t83s_cargobox --copy t83_drag:us_semi_engine,us_semi_turbo_large,us_semi_engine_ecu_large --payload 7500
+python beam.py spawn van --like 1234 --part van_engine=van_engine_v8_5.5 --ahead 25
+```
+
+Start with a model-local flat `.pc` configuration or use `--like ID` for the resolved parts and numeric tuning of an active vehicle of the same model. The copy starts undamaged. Paint, loose objects and attachments aren't copied. Repeat `--part SLOT=PART`, `--part SLOT=` for removal, `--copy CONFIG:SLOT,SLOT` or `--var NAME=NUMBER` as needed. Use the raw tuning units returned by `parts`. Slot candidates can depend on other installed parts.
+
+The gateway checks requested changes against the installed parts, tuning and configured load. If a change fails verification, it removes that batch before entering any vehicle. Only `--enter` switches you into the new vehicle. Use `clear ID` after switching away to remove a specific uncoupled spawn.
+
+### Load XL boxes
+
+Use `--payload KG` on an empty compatible configuration. The gateway distributes a whole number of kilograms across the stock boxes, up to 800 kg each.
+
+| Model | Example config | Boxes | Max payload |
+| --- | --- | ---: | ---: |
+| van | deliverytruck | 6 | 4,800 kg |
+| us_semi | t83s_cargobox | 10 | 8,000 kg |
+| dryvan | 28ft | 6 | 4,800 kg |
+| dryvan | 48ft or 53ft | 8, front and rear bays | 6,400 kg |
+
+`python beam.py payload --id 1234` reads configured XL cargo and sums node weights for an estimate of total mass. Boxes that have fallen out can still be part of the vehicle's physics structure. Use `vandoors` for a physical count inside the active H-Series.
+
+### Place vehicles and props
+
+```powershell
+python beam.py spawn dryvan --config 53ft --anchor 1234 --ahead 70 --yaw 90
+python beam.py spawn cones --at 30 20 0.5 --heading 90 --level smallgrid --count 5 --spacing 2
+```
+
+The default origin is 20 m ahead of the player. Use `--anchor ID` to measure from another vehicle and `--ahead`, `--right`, `--up` for signed metre offsets. Positive `--yaw` turns right. With `--at X Y Z`, supply world elevation and optionally a clockwise `--heading` from +Y toward +X. Use `--level` to guard against the wrong map. Rows extend sideways in the resulting orientation, or forward with `--along`. Check the returned reference positions and headings. Terrain and clearance can shift vehicles, and rows do not follow bends.
+
+### Operate individual doors
+
+```powershell
+python beam.py door --id 1234
+python beam.py door --id 1234 --open cargoDoorRLCoupler cargoDoorRRCoupler
+python beam.py door --id 1234 --close cargoDoorRLCoupler
+```
+
+Omit the ID for the player. Use names from the vehicle's own readout. This works with recognized advanced coupler controllers that expose measurable latch nodes. The client checks gaps in metres. An open gap confirms movement, and a small closing gap confirms proximity. Damage or obstructions can prevent latching.
 
 ## Road trains
 
@@ -70,4 +121,4 @@ With BeamNG closed, use `python deploy.py circuit-remove` or `python deploy.py s
 
 Tested with BeamNG.drive 0.41.0.0 on Windows using Small Island, a D-Series pickup with the `d25_crew_4wd_A` configuration, and a `boxutility` trailer. Other vehicles need matching hitch nodes. The detach tool supports ordinary tow hitches, gooseneck, pintle and legacy fifth-wheel tags. Some specialized hitches require an in-game release.
 
-Run `python -m unittest -v` for offline tests. Set `$env:BEAMNG_LIVE='1'` in the same PowerShell session to include three read-only checks against the running game.
+Also tested on Small Grid with the Percheron, H-Series, T-Series and 28, 48 and 53 ft dry vans. Run `python -m unittest -v` for offline tests. Install `lupa` in a development virtual environment for the optional LuaJIT gateway tests. Set `$env:BEAMNG_LIVE='1'` in the same PowerShell session to include three read-only checks against the running game.
