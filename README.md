@@ -39,7 +39,13 @@ The removable `codexcargo.zip` companion adds `python beam.py doors --open` for 
 
 Read the driving camera with `python beam.py camera`. Set the orbit distance with `python beam.py camera --distance 25.5`. This selects orbit mode if needed. The actual position can differ slightly as the camera follows the truck.
 
-Use `python deploy.py cargo-install` to install this companion or `python deploy.py cargo-remove` to remove it with the game closed. A full uninstall removes all three ZIPs.
+Use `python deploy.py cargo-install` to install this companion or `python deploy.py cargo-remove` to remove it with the game closed.
+
+## Loose hay
+
+With the train and cargo companions installed, `python deploy.py hay-install` adds the hay loader. Stop with an empty 28 ft dry van at the end of the train and open both doors. Run `python beam.py hay --load` once to place loose round bales on their sides. Use `python beam.py hay` to count the bales remaining in the trailer and read their positions in metres from the rear floor. The bales are separate physics objects, so performance can drop and they can roll out as soon as the trailer tilts.
+
+Use `python deploy.py hay-remove` with the game closed to remove this companion. A full uninstall removes all four ZIPs.
 
 ## Verification
 

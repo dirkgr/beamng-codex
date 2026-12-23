@@ -60,6 +60,9 @@ def add_trailer():
 
 
 def run(action, **params):
+    if action == "hay":
+        tail = request("train")["train"][-1]["id"]
+        return request("hay", tail=tail, **params)
     if action == "doors":
         tail = request("train")["train"][-1]["id"]
         state = request("doors", tail=tail, **params)
@@ -114,6 +117,8 @@ def parse(argv):
     actions.add_parser("freeroam", help="Start a map from the menu").add_argument("level")
     actions.add_parser("traffic", help="Replace AI traffic with 0-20 vehicles").add_argument("count", type=int)
     actions.add_parser("detach", help="Release the player's trailer")
+    actions.add_parser("hay", help="Inspect loose hay in the last 28 ft dry van").add_argument(
+        "--load", action="store_true", help="Stack two layers of loose round bales")
     actions.add_parser("doors", help="Check the last van's door gaps in metres").add_argument(
         "--open", action="store_true", help="Open both rear doors")
     actions.add_parser("camera", help="Read camera or set orbit distance in metres").add_argument(

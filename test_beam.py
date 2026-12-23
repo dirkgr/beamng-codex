@@ -19,6 +19,10 @@ class PackageTests(unittest.TestCase):
             original = path.read_bytes()
             deploy.roadtrain(path)
             deploy.cargo(path)
+            deploy.hay(path)
+            with zipfile.ZipFile(path.with_name("codexhay.zip")) as archive:
+                self.assertIn("scripts/codexhay/modScript.lua", archive.namelist())
+            deploy.hay(path, remove=True)
             with zipfile.ZipFile(path.with_name("codexcargo.zip")) as archive:
                 self.assertIn("scripts/codexcargo/modScript.lua", archive.namelist())
             deploy.cargo(path, remove=True)
@@ -57,6 +61,13 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.request")
+    def test_hay_targets_current_tail(self, request):
+        request.side_effect = [{"train": [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 4}]},
+                               {"tail": 4, "spawned": [5, 6]}]
+        beam.run(**beam.parse(["hay", "--load"]))
+        request.assert_called_with("hay", tail=4, load=True)
+
     @patch("beam.time.sleep")
     @patch("beam.request")
     def test_open_last_only_and_wait_for_both_doors(self, request, sleep):
