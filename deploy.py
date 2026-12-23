@@ -1,0 +1,62 @@
+"""Install or remove just our local BeamNG user mod. Run with the game closed."""
+
+import argparse
+import os
+from pathlib import Path
+import secrets
+import tempfile
+import zipfile
+
+
+SOURCE = Path(__file__).resolve().parent / "mod"
+NAME = "codexdrive.zip"
+KEY = "scripts/codexdrive/access.txt"
+MARKER = b"codexdrive local installation v1"
+
+
+def mod_path():
+    # Sandboxed Windows processes may have a redirected LOCALAPPDATA.
+    default = Path.home() / "AppData/Local/BeamNG/BeamNG.drive/current"
+    return Path(os.environ.get("BEAMNG_USER", default)) / "mods" / NAME
+
+
+def access_key(path):
+    with zipfile.ZipFile(path) as archive:
+        if archive.comment != MARKER or KEY not in archive.namelist():
+            raise ValueError(f"Unrecognized archive, leaving {path} alone")
+        return archive.read(KEY).decode("ascii")
+
+
+def deploy(path, remove=False):
+    if path.is_symlink():
+        raise ValueError(f"Refusing to modify symlink {path}")
+    if path.exists():
+        access_key(path)  # Never overwrite or remove a different mod.
+    if remove:
+        path.unlink(missing_ok=True)
+        return
+    if not path.parent.is_dir():
+        raise ValueError("Cannot find the BeamNG mods folder. Check BEAMNG_USER.")
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        staging = Path(out.name)
+    try:
+        with zipfile.ZipFile(staging, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.comment = MARKER
+            for src in sorted(SOURCE.rglob("*.lua")):
+                archive.write(src, src.relative_to(SOURCE).as_posix())
+            archive.writestr(KEY, secrets.token_hex(32))
+        staging.replace(path)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["install", "uninstall"])
+    args = parser.parse_args()
+    target = mod_path()
+    try:
+        deploy(target, args.action == "uninstall")
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        parser.exit(1, f"{error}\n")
+    print(f"{args.action} complete for {target}")

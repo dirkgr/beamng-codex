@@ -1,0 +1,204 @@
+-- All coordinates are metres in the player's frame at execution time.
+local M = {}
+local owned = {}
+local function check(value, message)
+  if not value then error(message, 0) end
+  return value
+end
+
+local function number(x, lo, hi, integer)
+  check(type(x) == "number" and x >= lo and x <= hi and (not integer or x % 1 == 0),
+    "Expected " .. (integer and "integer" or "number") .. " in " .. lo .. ".." .. hi)
+  return x
+end
+
+local function identifier(name)
+  check(type(name) == "string" and #name <= 100 and name:match("^[%w_%- ]+$"), "Expected a model or config key")
+  return name
+end
+
+local function modelInfo(name)
+  check(core_vehicles.getModelsData()[identifier(name)], "Unknown model")
+  return core_vehicles.getModel(name)
+end
+
+local function info(veh)
+  local p = veh:getPosition()
+  return {id = veh:getID(), model = veh:getJBeamFilename(),
+    pos = {p.x, p.y, p.z}, speed = veh:getVelocity():length()}
+end
+
+local function trailerLink(id)
+  return core_trailerRespawn and core_trailerRespawn.getTrailerData()[id]
+end
+
+local function hitches(id)
+  local tags = {}
+  for _, tag in pairs(core_vehicles.vehsCouplerTags[id] or {}) do
+    if core_vehicles.couplerTagsOptions[tag] then table.insert(tags, tag) end
+  end
+  return tags
+end
+
+local function status(veh)
+  local result = {mode = core_gamestate.state.state or "menu", objects = {}}
+  if getMissionFilename() ~= "" then result.level = getCurrentLevelIdentifier() end
+  if veh then
+    result.player = info(veh)
+    result.hitches = hitches(veh:getID())
+    local link = trailerLink(veh:getID())
+    result.trailer = link and link.trailerId or false
+  end
+  if gameplay_traffic then
+    result.traffic = {state = gameplay_traffic.getState(), active = gameplay_traffic.getTrafficAmount(true),
+      total = gameplay_traffic.getTrafficAmount()}
+  end
+  for id in pairs(owned) do
+    local obj = getObjectByID(id)
+    if obj then table.insert(result.objects, info(obj)) end
+  end
+  return result
+end
+
+local function spawnOne(veh, data, ahead, right, enter)
+  modelInfo(data.model)
+  if data.config then
+    check(core_vehicles.getConfig(data.model, identifier(data.config)), "Unknown configuration")
+  end
+  local dir = veh:getDirectionVector()
+  local up = veh:getDirectionVectorUp()
+  local obj = check(core_vehicles.spawnNewVehicle(data.model, {
+    config = data.config, autoEnterVehicle = enter, removeTraffic = false,
+    pos = veh:getPosition() + dir * ahead + dir:cross(up) * right,
+    rot = quatFromDir(dir, up)
+  }), "BeamNG could not spawn the requested model")
+  owned[obj:getID()] = true
+  return obj
+end
+
+local function place(veh, data)
+  local count = number(data.count, 1, 12, true)
+  local ahead = number(data.ahead, -500, 500)
+  local right = number(data.right, -500, 500)
+  local spacing = number(data.spacing, 0.5, 50)
+  check(not data.enter or count == 1, "Enter only one vehicle")
+  local ids = {}
+  for i = 1, count do
+    local offset = (i - (count + 1) / 2) * spacing
+    local x = ahead + (data.along and offset or 0)
+    local y = right + (data.along and 0 or offset)
+    check(x*x + y*y >= 9, "Keep spawns at least 3 m away")
+  end
+  for i = 1, count do
+    local offset = (i - (count + 1) / 2) * spacing
+    local obj = spawnOne(veh, data, ahead + (data.along and offset or 0),
+      right + (data.along and 0 or offset), data.enter == true)
+    table.insert(ids, obj:getID())
+  end
+  return {spawned = ids}
+end
+
+local function attach(veh, data)
+  local id = veh:getID()
+  check(veh:getVelocity():length() < 0.5, "Stop the tow vehicle first")
+  check(core_trailerRespawn and core_trailerRespawn.getEnabled(), "Enable trailer respawn first")
+  check(not trailerLink(id), "Already towing a trailer")
+  check(#hitches(id) > 0, "No hitch fitted on the current vehicle")
+  local trailer
+  if data.id then
+    trailer = check(getObjectByID(number(data.id, 1, 2147483647, true)), "Trailer not found")
+    check(trailer:getID() ~= id and modelInfo(trailer:getJBeamFilename()).model.Type == "Trailer",
+      "Select a trailer other than the player")
+    check(not next(core_vehicles.vehsCouplings[data.id] or {}), "Trailer already coupled")
+    check(trailer:getVelocity():length() < 0.5, "Stop the trailer first")
+  else
+    check(modelInfo(data.model).model.Type == "Trailer", "Expected a trailer model")
+    trailer = spawnOne(veh, data, -12, 0, false)
+  end
+  local tid = trailer:getID()
+  -- The tow vehicle has a couplerTag, whereas the tongue has a passive tag.
+  for node, tag in pairs(core_vehicles.vehsCouplerTags[id] or {}) do
+    if core_vehicles.couplerTagsOptions[tag] then
+      for other, spec in pairs(core_vehicles.vehsCouplerCache[tid] or {}) do
+        if spec.tag == tag then
+          local offsets = core_vehicles.vehsCouplerOffset
+          spawn.placeTrailer(id, offsets[id][node], tid, offsets[tid][other], tag)
+          return {attaching = tid, hitch = tag}
+        end
+      end
+    end
+  end
+  if not data.id then trailer:delete() end
+  error("No matching trailer coupling", 0)
+end
+
+local function clear(veh, data)
+  local ids = {}
+  if data.id then check(owned[data.id], "ID is not a gateway spawn") end
+  for id in pairs(owned) do
+    if not data.id or id == data.id then
+      if id ~= veh:getID() and not next(core_vehicles.vehsCouplings[id] or {}) then
+        table.insert(ids, id)
+      elseif data.id then
+        error("Switch vehicles or detach first", 0)
+      end
+    end
+  end
+  for _, id in ipairs(ids) do
+    local obj = getObjectByID(id)
+    if obj then obj:delete() end
+    owned[id] = nil
+  end
+  return {removed = ids}
+end
+
+local function traffic(_, data)
+  local count = number(data.count, 0, 20, true)
+  local state = gameplay_traffic.getState()
+  check(state == "off" or state == "on", "Traffic is still loading")
+  if count == 0 then
+    gameplay_traffic.deleteVehicles()
+  else
+    check(gameplay_traffic.setupTraffic(count, {activeAmount = count}), "Traffic setup failed")
+  end
+  return {requested = count}
+end
+
+local function detach(veh)
+  local link = check(trailerLink(veh:getID()), "No trailer attached")
+  local tag = core_vehicles.vehsCouplerTags[veh:getID()][link.node]
+  check(tag == "tow_hitch" or tag == "gooseneck_hitch" or tag == "fifthwheel" or tag == "pintle",
+    "Use the vehicle's manual release for this hitch")
+  veh:queueLuaCommand(string.format('beamstate.detachCouplers("%s", true)', tag))
+  return {detaching = link.trailerId}
+end
+
+local commands = {spawn = place, clear = clear, traffic = traffic, attach = attach, detach = detach}
+function M.run(data)
+  local veh = getPlayerVehicle(0)
+  if data.action == "status" then return status(veh) end
+  if data.action == "models" then
+    return {models = tableKeysSorted(core_vehicles.getModelsData())}
+  end
+  if data.action == "configs" then
+    local md = modelInfo(data.model)
+    local keys = {}
+    for _, cfg in pairs(md.configs) do table.insert(keys, cfg.key) end
+    table.sort(keys)
+    return {type = md.model.Type, configs = keys}
+  end
+  check(not multiplayer_vehicleSync and not (career_career and career_career.isActive()),
+    "Single-player Freeroam only")
+  if data.action == "freeroam" then
+    check(getMissionFilename() == "", "Return to the main menu first")
+    check(freeroam_freeroam.startFreeroamByName(identifier(data.level)), "Unknown level")
+    return {loading = data.level}
+  end
+  local fn = check(commands[data.action], "Unknown command")
+  check(veh and core_gamestate.state.state == "freeroam", "Enter Freeroam with a vehicle first")
+  return fn(veh, data)
+end
+
+function M.forget(id) owned[id] = nil end
+function M.reset() owned = {} end
+return M
