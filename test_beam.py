@@ -72,6 +72,21 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_build_arguments(self):
+        args = beam.parse(["spawn", "van", "--config", "deliverytruck", "--part", "door=",
+                           "--part", "turbo=race", "--copy", "race:motor,ecu", "--var", "boost=12.3"])
+        self.assertEqual(args["copy"], [{"config": "race", "slots": ["motor", "ecu"]}])
+        self.assertEqual(args["parts"], {"door": "", "turbo": "race"})
+        self.assertEqual(args["vars"], {"$boost": 12.3})
+
+    @patch("beam.request")
+    def test_search_config(self, request):
+        request.return_value = {"parts": {"engine": "V8", "gearbox": "auto"}, "vars": {}}
+        result = beam.run(**beam.parse(["parts", "--model", "us_semi", "--config", "t83_drag",
+                                         "--find", "v8"]))
+        self.assertEqual(result["parts"], {"engine": "V8"})
+        request.assert_called_once_with("parts", model="us_semi", config="t83_drag")
+
     @patch("beam.request")
     def test_extended_placement_fails_closed_on_old_gateway(self, request):
         beam.run(**beam.parse(["spawn", "van", "--at", "10", "20", "30", "--heading", "90"]))

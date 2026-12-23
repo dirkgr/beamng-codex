@@ -3,6 +3,7 @@
 import argparse
 import http.client
 import json
+import math
 import sys
 import time
 import zipfile
@@ -31,7 +32,7 @@ def request(action, **params):
         if response.status != 200 or data.get("error"):
             raise GatewayError(data.get("error", f"HTTP {response.status}"))
         # The game's JSON encoder renders empty Lua arrays as {}.
-        for name in ("objects", "removed", "hitches", "configs", "nearby", "levels", "models"):
+        for name in ("objects", "removed", "hitches", "configs", "nearby", "levels", "models", "options"):
             if data.get(name) == {}:
                 data[name] = []
         return data
@@ -60,6 +61,17 @@ def add_trailer():
 
 
 def run(action, **params):
+    if action == "parts":
+        find = params.pop("find", "").casefold()
+        result = request(action, **params)
+        if find:
+            for key in ("parts", "vars"):
+                if key in result:
+                    result[key] = {k: v for k, v in result[key].items()
+                                   if find in k.casefold() or find in str(v).casefold()}
+            if "options" in result:
+                result["options"] = [p for p in result["options"] if find in p.casefold()]
+        return result
     # Older gateways must reject new options instead of silently ignoring them.
     if action == "spawn" and params.keys() - {"model", "config", "ahead", "right", "count",
                                              "spacing", "along", "enter"}:
@@ -152,6 +164,35 @@ def run(action, **params):
     raise GatewayError(f"Unconfirmed {result}. Check status before retrying.")
 
 
+def parse_build(parser, args):
+    for option, field in (("part", "parts"), ("var", "vars")):
+        for item in args.pop(option, []):
+            key, sep, value = item.partition("=")
+            if not sep or not key:
+                parser.error(f"--{option} expects NAME=VALUE")
+            if field == "vars":
+                key = "$" + key.removeprefix("$")
+                try:
+                    value = float(value)
+                except ValueError:
+                    parser.error("Expected a numeric tuning value")
+                if not math.isfinite(value):
+                    parser.error("Expected a finite tuning value")
+            if key in args.setdefault(field, {}):
+                parser.error(f"Duplicate override for {key}")
+            args[field][key] = value
+    if "copy" in args:
+        donors = []
+        for source in args["copy"]:
+            config, _, slots = source.partition(":")
+            if not config or not all(slots.split(",")):
+                parser.error("--copy expects CONFIG:SLOT[,SLOT...]")
+            donors.append(dict(config=config, slots=slots.split(",")))
+        args["copy"] = donors
+    if args.keys() & {"parts", "vars", "copy"} and not args.get("config"):
+        parser.error("Specify a base --config for custom builds")
+
+
 def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
@@ -167,6 +208,13 @@ def parse(argv):
     actions.add_parser("resume", help="Resume physics")
     actions.add_parser("models", help="List installed model keys")
     actions.add_parser("configs", help="List configuration keys").add_argument("model")
+    parts = actions.add_parser("parts", help="Inspect installed parts, tuning or a stock build")
+    source = parts.add_mutually_exclusive_group()
+    source.add_argument("--id", type=int, help="Vehicle ID (default player)")
+    source.add_argument("--model", help="Read a stock build with --config")
+    parts.add_argument("--config")
+    parts.add_argument("--slot", help="List candidates for a live slot type")
+    parts.add_argument("--find", help="Filter by substring")
     actions.add_parser("freeroam", help="Start a map from the menu").add_argument("level")
     actions.add_parser("traffic", help="Replace AI traffic with 0-20 vehicles").add_argument("count", type=int)
     actions.add_parser("detach", help="Release the player's trailer")
@@ -195,6 +243,10 @@ def parse(argv):
     spawn = actions.add_parser("spawn", help="Place a row relative to a vehicle or at world coordinates")
     spawn.add_argument("model")
     spawn.add_argument("--config")
+    spawn.add_argument("--part", action="append", metavar="SLOT=PART", help="Repeatable. SLOT= to remove")
+    spawn.add_argument("--copy", action="append", metavar="CONFIG:SLOT[,SLOT...]",
+                       help="Copy named slots from another configuration of this model")
+    spawn.add_argument("--var", action="append", metavar="NAME=NUMBER", help="Repeatable tuning override")
     frame = spawn.add_mutually_exclusive_group()
     frame.add_argument("--at", nargs=3, type=float, metavar=("X", "Y", "Z"))
     frame.add_argument("--anchor", type=int, help="Reference vehicle ID (defaults to player)")
@@ -209,7 +261,11 @@ def parse(argv):
     spawn.add_argument("--along", action="store_true", help="Line up front to back")
     spawn.add_argument("--enter", action="store_true", help="Switch into the new vehicle")
     args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
+    if args["action"] == "parts":
+        if ("model" in args) != ("config" in args) or ("model" in args and "slot" in args):
+            parser.error("Specify both --model and --config for a stock build, or use --slot live")
     if args["action"] == "spawn":
+        parse_build(parser, args)
         if "at" in args:
             if args.keys() & {"ahead", "right", "up", "yaw"}:
                 parser.error("--at accepts --heading, not relative offsets")

@@ -82,3 +82,31 @@ class GatewayTests(unittest.TestCase):
             with self.assertRaises(LuaError):
                 self.run_lua(**opts)
         self.assertEqual(self.lua.eval("#fleet"), 1)
+
+    def test_stock_copy_override_and_live_parts_tree(self):
+        self.lua.execute("""
+            function jsonReadFile(path)
+              if path == "/vehicles/van/base.pc" then return {parts={motor="small"}} end
+              if path == "/vehicles/van/race.pc" then return {parts={motor="big"}} end
+            end
+            bundle.config.partsTree={children={motor={chosenPartName="big",
+              children={turbo={chosenPartName="race"},exhaust={chosenPartName=""}}}}}
+            bundle.vdata.variables={["$boost"]={val=12,min=3,max=20}}
+        """)
+        self.assertEqual(self.run_lua("parts", model="van", config="base").parts.motor, "small")
+        row = self.run_lua(config="base", copy=[dict(config="race", slots=["motor"])],
+                           parts={"turbo": "race", "exhaust": ""}, vars={"$boost": 12}, enter=True)
+        self.assertEqual(self.lua.eval("player.config.parts.motor"), "big")
+        self.assertEqual(self.lua.eval("player.config.vars['$boost']"), 12)
+        state = self.run_lua("parts", id=row.spawned[1])
+        self.assertEqual(state.parts.turbo, "race")
+        self.assertEqual(state.vars["$boost"].max, 20)
+
+    def test_invalid_build_never_switches_or_leaves_a_spawn(self):
+        self.lua.execute("function jsonReadFile(path) return {parts={}} end")
+        for opts in [dict(parts={"engine": "wrong"}), dict(vars={"$boost": 50}),
+                     dict(copy=[dict(config="../bad", slots=["motor"])]),
+                     dict(parts={"engine": "../path"})]:
+            with self.assertRaises(LuaError):
+                self.run_lua(config="base", enter=True, **opts)
+            self.assertTrue(self.lua.eval("player==fleet[1] and #fleet==1"))

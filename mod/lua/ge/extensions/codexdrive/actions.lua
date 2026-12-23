@@ -1,5 +1,6 @@
 -- Positions in metres. Heading is clockwise from world +Y.
 local M = {}
+local build = require("codexdrive/build")
 local owned = {}
 local loading = false
 local function check(value, message)
@@ -88,13 +89,13 @@ local function nearby(veh, data)
   return {nearby = found}
 end
 
-local function spawnOne(data, pos, dir, up, enter)
+local function spawnOne(data, pos, dir, up, config)
   modelInfo(data.model)
   if data.config then
     check(core_vehicles.getConfig(data.model, identifier(data.config)), "Unknown configuration")
   end
   local obj = check(core_vehicles.spawnNewVehicle(data.model, {
-    config = data.config, autoEnterVehicle = enter, removeTraffic = false,
+    config = config, autoEnterVehicle = false, removeTraffic = false,
     pos = pos,
     rot = quatFromDir(dir, up)
   }), "BeamNG could not spawn the requested model")
@@ -135,10 +136,28 @@ local function place(veh, data)
     positions[i] = origin + axis * offset
     check((positions[i] - veh:getPosition()):length() >= 3, "Keep spawns at least 3 m away")
   end
-  for _, pos in ipairs(positions) do
-    local obj = spawnOne(data, pos, dir, up, data.enter == true)
-    table.insert(ids, obj:getID())
-    table.insert(objects, info(obj))
+  local ok, err = pcall(function()
+    for _, pos in ipairs(positions) do
+      local config, expected = build.prepare(data)
+      local obj = spawnOne(data, pos, dir, up, config)
+      table.insert(ids, obj:getID())
+      if expected then build.verify(obj, expected) end
+      local state = info(obj)
+      state.applied = expected
+      table.insert(objects, state)
+    end
+  end)
+  if not ok then
+    for _, id in ipairs(ids) do
+      owned[id] = nil
+      local obj = getObjectByID(id)
+      if obj then obj:delete() end
+    end
+    error(err, 0)
+  end
+  if data.enter then
+    be:enterVehicle(0, getObjectByID(ids[1]))
+    check(getPlayerVehicle(0):getID() == ids[1], "Check player switch to " .. ids[1])
   end
   return {spawned = ids, objects = objects}
 end
@@ -160,7 +179,7 @@ local function attach(veh, data)
   else
     check(modelInfo(data.model).model.Type == "Trailer", "Expected a trailer model")
     local dir = veh:getDirectionVector()
-    trailer = spawnOne(data, veh:getPosition() - dir * 12, dir, veh:getDirectionVectorUp(), false)
+    trailer = spawnOne(data, veh:getPosition() - dir * 12, dir, veh:getDirectionVectorUp(), data.config)
   end
   local tid = trailer:getID()
   -- The tow vehicle has a couplerTag, whereas the tongue has a passive tag.
@@ -256,6 +275,7 @@ function M.run(data)
     return {loading = data.level}
   end
   check(veh and core_gamestate.state.state == "freeroam", "Enter Freeroam with a vehicle first")
+  if data.action == "parts" then return build.inspect(target(veh, data.id), data) end
   if data.action == "pause" or data.action == "resume" then
     be:setPhysicsRunning(data.action == "resume")
     return {physicsRunning = be:getPhysicsRunning()}
