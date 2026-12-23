@@ -35,6 +35,14 @@ def van(path, remove=False):
     return companion(path, "codexvan", "van", b"codexdrive van companion v1", remove)
 
 
+def circuit(path, remove=False):
+    return companion(path, "codexcircuit", "circuit", b"codexdrive circuit companion v1", remove)
+
+
+def sprint(path, remove=False):
+    return companion(path, "codexrunup", "sprint", b"codexdrive sprint companion v1", remove)
+
+
 def companion(path, name, folder, marker, remove):
     target = path.with_name(name + ".zip")
     if target.is_symlink():
@@ -100,11 +108,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["install", "uninstall", "train-install", "train-remove",
                                            "cargo-install", "cargo-remove", "hay-install", "hay-remove",
-                                           "freight-install", "freight-remove", "van-install", "van-remove"])
+                                           "freight-install", "freight-remove", "van-install", "van-remove",
+                                           "circuit-install", "circuit-remove", "sprint-install", "sprint-remove"])
     args = parser.parse_args()
     target = mod_path()
     try:
-        if args.action.startswith("van-"):
+        if args.action.startswith("sprint-"):
+            sprint(target, args.action == "sprint-remove")
+            target = target.with_name("codexrunup.zip")
+        elif args.action.startswith("circuit-"):
+            circuit(target, args.action == "circuit-remove")
+            target = target.with_name("codexcircuit.zip")
+        elif args.action.startswith("van-"):
             van(target, args.action == "van-remove")
             target = target.with_name("codexvan.zip")
         elif args.action.startswith("freight-"):
@@ -121,6 +136,8 @@ if __name__ == "__main__":
             target = target.with_name("codexroadtrain.zip")
         else:
             if args.action == "uninstall":
+                sprint(target, remove=True)
+                circuit(target, remove=True)
                 van(target, remove=True)
                 freight(target, remove=True)
                 hay(target, remove=True)

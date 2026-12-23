@@ -24,6 +24,8 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 | Stack 22 loose rounds in an empty last 28 ft dry van | Stop, open both doors, then `hay --load` once. Use `hay` to count remaining bales. |
 | Release all fifth-wheel and pintle links in the road train | `release` |
 | Enter a box van with 4,800 kg cargo | `heavyvan --spawn --ahead 15` or `heavyvan` to verify cargo |
+| Span the Hirochi finish line with an empty 53 ft dry van | `finish --place` or `finish` to inspect the ends. See [map](../../../hirochi.svg). |
+| Enter a race-turbo T-Series with 8 t of cargo on the Hirochi finish straight | `sprint --spawn` once or `sprint` to inspect installed parts and configured load. Each spawn adds a truck outside generic cleanup. |
 | Release the trailer | `detach` |
 | Set traffic to six or stop traffic | `traffic 6` or `traffic 0` |
 | Pause or resume physics | `pause` or `resume` |

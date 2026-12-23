@@ -60,6 +60,30 @@ def add_trailer():
 
 
 def run(action, **params):
+    if action == "sprint" and params.get("spawn"):
+        result = request("sprint", spawn=True)
+        time.sleep(0.7)
+        current = request("sprint")
+        required = {"us_semi_engine_V8", "us_semi_turbo_large_race", "us_semi_transmission_5A"}
+        if (current["id"] != result["id"] or current["heading"] < 0.98
+                or current["cargoKg"] != 8000 or current["boxes"] != 10
+                or not required.issubset(current["parts"])):
+            raise GatewayError(f"Check the spawned truck {result['id']} and player state {current}")
+        return current
+    if action == "finish" and params.get("place"):
+        result = request("finish", place=True)
+        if "spawned" in result:
+            trailer = result["spawned"]
+            time.sleep(1)
+            result = request("finish")
+            if result.get("id") != trailer:
+                raise GatewayError(f"Could not confirm the finish trailer {trailer}")
+        ends = [result.get(key, {}) for key in ("front", "rear")]
+        if (any(abs(end.get("along", 99)) > 1 for end in ends)
+                or min(end.get("across", 0) for end in ends) > -6
+                or max(end.get("across", 0) for end in ends) < 6):
+            raise GatewayError(f"Trailer does not span the finish line: {result}")
+        return result
     if action == "release":
         count = request("releaseTrain")["requested"]
         for _ in range(12):
@@ -128,6 +152,10 @@ def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("status", help="Read player, hitch, trailer, traffic and gateway objects")
+    actions.add_parser("finish", help="Inspect the Hirochi finish line trailer").add_argument(
+        "--place", action="store_true", help="Set an empty 53 ft dry van across hr_start")
+    actions.add_parser("sprint", help="Inspect run-up and truck load at Hirochi").add_argument(
+        "--spawn", action="store_true", help="Enter a race-turbo T-Series with 8 t cargo")
     actions.add_parser("nearby", help="Locate vehicles and props relative to the player").add_argument(
         "radius", type=float, nargs="?", default=50)
     actions.add_parser("levels", help="List installed maps")

@@ -17,6 +17,13 @@ class PackageTests(unittest.TestCase):
             path = Path(tmp) / deploy.NAME
             deploy.deploy(path)
             original = path.read_bytes()
+            for install, name in ((deploy.circuit, "codexcircuit"), (deploy.sprint, "codexrunup")):
+                install(path)
+                package = path.with_name(name + ".zip")
+                with zipfile.ZipFile(package) as archive:
+                    self.assertIn(f"scripts/{name}/modScript.lua", archive.namelist())
+                install(path, remove=True)
+                self.assertFalse(package.exists())
             deploy.roadtrain(path)
             deploy.cargo(path)
             deploy.hay(path)
@@ -65,6 +72,30 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_finish_checks_both_sides_and_never_repeats(self, request, sleep):
+        state = {"id": 42, "front": {"along": 0, "across": -7.7},
+                 "rear": {"along": 0, "across": 7.7}}
+        request.side_effect = [{"spawned": 42}, state, dict(state, rear=state["front"])]
+        self.assertEqual(beam.run(**beam.parse(["finish", "--place"])), state)
+        request.assert_called_with("finish")
+        with self.assertRaises(beam.GatewayError):
+            beam.run("finish", place=True)
+        self.assertEqual(request.call_count, 3)
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_sprint_checks_driver_load_and_parts(self, request, sleep):
+        state = {"id": 17, "heading": 1, "cargoKg": 8000, "boxes": 10,
+                 "parts": ["us_semi_engine_V8", "us_semi_turbo_large_race", "us_semi_transmission_5A"]}
+        request.side_effect = [{"id": 17}, state]
+        self.assertEqual(beam.run(**beam.parse(["sprint", "--spawn"])), state)
+        for invalid in (dict(id=5), dict(heading=-1), dict(cargoKg=0), dict(parts={})):
+            request.side_effect = [{"id": 17}, dict(state, **invalid)]
+            with self.assertRaises(beam.GatewayError):
+                beam.run("sprint", spawn=True)
+
     @patch("beam.time.sleep")
     @patch("beam.request")
     def test_h_series_doors_follow_player(self, request, sleep):

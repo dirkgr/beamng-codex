@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1140" width="1100" height="1140" role="img" aria-labelledby="title desc">
+  <title id="title">Hirochi Raceway · Full circuit</title>
+  <desc id="desc">North is up. The main start and finish line is on the northwest straight. An empty 53-foot trailer spans the track at the shared timing point.</desc>
+  <defs>
+    <path id="lap" d="M173 332 L220 405 Q263 477 333 477 Q412 477 455 408
+      C484 362 496 331 534 340 Q565 354 608 324 C640 307 691 321 745 372
+      L975 582 Q1012 608 995 644 C967 708 949 770 893 756
+      C850 744 818 773 848 825 C881 879 948 973 887 1036
+      C842 1080 792 1040 751 999 Q717 958 684 947 C646 934 647 886 627 794
+      Q618 742 563 640 L425 400 Q404 367 415 334
+      C434 266 449 248 403 230 L341 199 C307 181 284 221 248 161
+      C230 132 204 158 172 120 C121 59 34 118 87 196 Z"/>
+    <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M100 0H0V100" fill="none" stroke="#263942" stroke-width="1"/>
+    </pattern>
+    <pattern id="checks" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#fcfaf1"/><path d="M0 0h8v8H0zM8 8h8v8H8z" fill="#172831"/>
+    </pattern>
+  </defs>
+  <rect width="1100" height="1140" fill="#10222b"/>
+  <rect width="1100" height="1140" fill="url(#grid)"/>
+  <g font-family="Segoe UI, sans-serif" fill="#f9faf5">
+    <text x="520" y="103" font-size="21" letter-spacing="4" fill="#7fdbca">BEAMNG.DRIVE</text>
+    <text x="516" y="171" font-size="56" font-weight="700">Hirochi Raceway</text>
+    <text x="520" y="217" font-size="27" fill="#b7cbd1">Full circuit</text>
+    <text x="1015" y="100" font-size="22" text-anchor="middle">N</text>
+    <path d="M1015 112l-13 47 13-8 13 8z" fill="#7fdbca"/>
+    <g fill="none" stroke-linejoin="round">
+      <use href="#lap" stroke="#08141c" stroke-width="28"/>
+      <use href="#lap" stroke="#d9e6e8" stroke-width="14"/>
+      <path d="M436 419L493 517" stroke="#10222b" stroke-width="29"/>
+      <path d="M436 419L493 517" stroke="#d9e6e8" stroke-width="14"/>
+    </g>
+    <g fill="#53d0bc" stroke="#10222b" stroke-width="3">
+      <path d="M0 -18L13 11 0 5 -13 11Z" transform="translate(132 267) rotate(148)"/>
+      <path d="M0 -18L13 11 0 5 -13 11Z" transform="translate(828 448) rotate(132)"/>
+      <path d="M0 -18L13 11 0 5 -13 11Z" transform="translate(563 640) rotate(-30)"/>
+    </g>
+    <circle cx="173" cy="332" r="29" stroke="#ffae56" stroke-width="3" fill="#10222b"/>
+    <rect x="154" y="326" width="38" height="12" rx="2" fill="#ffae56" transform="rotate(-32 173 332)"/>
+    <path d="M202 326L244 292H275" fill="none" stroke="#ffae56" stroke-width="3"/>
+    <text x="286" y="300" font-size="24" font-weight="600" fill="#ffbe72">Start / finish</text>
+    <rect x="57" y="626" width="442" height="430" rx="20" fill="#192f39" stroke="#38535e" stroke-width="2"/>
+    <text x="93" y="683" font-size="25" font-weight="600">Finish line detail</text>
+    <path d="M168 712H388V934H168Z" fill="#405661"/>
+    <path d="M168 712V934M388 712V934" stroke="#e7f0ed" stroke-width="4"/>
+    <path d="M168 794H388V844H168Z" fill="url(#checks)"/>
+    <rect x="129" y="798" width="298" height="42" rx="4" fill="#ffae56" stroke="#10222b" stroke-width="3"/>
+    <text x="278" y="827" text-anchor="middle" font-size="22" font-weight="700" fill="#10222b">53 ft dry van</text>
+    <path d="M278 862V916m-14-15 14 15 14-15" stroke="#7fdbca" stroke-width="5" fill="none"/>
+    <text x="93" y="978" font-size="22" fill="#d9e6e8">Shared by all three layouts</text>
+    <text x="93" y="1017" font-size="20" fill="#a0bec7">Short · Medium · Full</text>
+    <text x="1045" y="1102" text-anchor="end" font-size="18" fill="#a0bec7">Based on in-game road and timing data</text>
+  </g>
+</svg>

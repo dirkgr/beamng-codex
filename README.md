@@ -55,7 +55,16 @@ Use `python beam.py heavyvan --spawn` to spawn and drive an H-Series delivery va
 
 Use `python deploy.py freight-remove` with the game closed to remove the companion.
 
-For the H-Series box van, install the door controls with `python deploy.py van-install`. Use `python beam.py vandoors --open` to open both rear doors or `python beam.py vandoors` to measure door gaps and count XL boxes whose centers are still inside the cargo bay. Use `python deploy.py van-remove` with the game closed to remove the companion. A full uninstall removes all six ZIPs.
+For the H-Series box van, install the door controls with `python deploy.py van-install`. Use `python beam.py vandoors --open` to open both rear doors or `python beam.py vandoors` to measure door gaps and count XL boxes whose centers are still inside the cargo bay. Use `python deploy.py van-remove` with the game closed to remove the companion. A full uninstall removes the main mod and all companions.
+
+## Hirochi Raceway
+
+The [circuit map](hirochi.svg) marks the shared start and finish line. Install the two optional companions with `python deploy.py circuit-install` and `python deploy.py sprint-install`.
+
+- Run `python beam.py finish --place` to put an empty 53 ft dry van across the line. Use `python beam.py finish` to inspect its ends and `python beam.py clear ID` with its returned ID to remove it.
+- Run `python beam.py sprint --spawn` to enter a T-Series with a race-turbo V8, five-speed automatic and ten 800 kg boxes. It tries 180 m of run-up first, then shorter distances if occupied. Each spawn creates a new truck outside the generic cleanup list. Use `python beam.py sprint` to inspect the current vehicle. Cargo figures describe the configured load, even if boxes fall out. Speed is in m/s and run-up is measured along the straight.
+
+With BeamNG closed, use `python deploy.py circuit-remove` or `python deploy.py sprint-remove` to remove either companion.
 
 ## Verification
 
