@@ -27,6 +27,10 @@ def hay(path, remove=False):
     return companion(path, "codexhay", "hay", b"codexdrive hay companion v1", remove)
 
 
+def freight(path, remove=False):
+    return companion(path, "codexfreight", "freight", b"codexdrive freight companion v1", remove)
+
+
 def companion(path, name, folder, marker, remove):
     target = path.with_name(name + ".zip")
     if target.is_symlink():
@@ -91,11 +95,15 @@ def deploy(path, remove=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["install", "uninstall", "train-install", "train-remove",
-                                           "cargo-install", "cargo-remove", "hay-install", "hay-remove"])
+                                           "cargo-install", "cargo-remove", "hay-install", "hay-remove",
+                                           "freight-install", "freight-remove"])
     args = parser.parse_args()
     target = mod_path()
     try:
-        if args.action.startswith("hay-"):
+        if args.action.startswith("freight-"):
+            freight(target, args.action == "freight-remove")
+            target = target.with_name("codexfreight.zip")
+        elif args.action.startswith("hay-"):
             hay(target, args.action == "hay-remove")
             target = target.with_name("codexhay.zip")
         elif args.action.startswith("cargo-"):
@@ -106,6 +114,7 @@ if __name__ == "__main__":
             target = target.with_name("codexroadtrain.zip")
         else:
             if args.action == "uninstall":
+                freight(target, remove=True)
                 hay(target, remove=True)
                 cargo(target, remove=True)
                 roadtrain(target, remove=True)

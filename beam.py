@@ -60,6 +60,21 @@ def add_trailer():
 
 
 def run(action, **params):
+    if action == "release":
+        count = request("releaseTrain")["requested"]
+        for _ in range(12):
+            time.sleep(0.25)
+            state = request("checkRelease")
+            if state["checked"] == count and state["connected"] == 0:
+                return {"released": count}
+        raise GatewayError(f"Some couplings still registered: {state}")
+    if action == "heavyvan" and params.get("spawn"):
+        van = request("heavyvan", **params)
+        time.sleep(0.5)
+        current = request("heavyvan")
+        if current["id"] != van["id"] or current["kg"] != 4800:
+            raise GatewayError(f"Van {van['id']} spawned, check the current vehicle: {current}")
+        return current
     if action == "hay":
         tail = request("train")["train"][-1]["id"]
         return request("hay", tail=tail, **params)
@@ -117,6 +132,11 @@ def parse(argv):
     actions.add_parser("freeroam", help="Start a map from the menu").add_argument("level")
     actions.add_parser("traffic", help="Replace AI traffic with 0-20 vehicles").add_argument("count", type=int)
     actions.add_parser("detach", help="Release the player's trailer")
+    actions.add_parser("release", help="Release all fifth-wheel and pintle links in the road train")
+    heavy = actions.add_parser("heavyvan", help="Inspect or spawn and drive a 4800 kg payload box van")
+    heavy.add_argument("--spawn", action="store_true")
+    heavy.add_argument("--ahead", type=float, default=15)
+    heavy.add_argument("--right", type=float, default=0)
     actions.add_parser("hay", help="Inspect loose hay in the last 28 ft dry van").add_argument(
         "--load", action="store_true", help="Stack two layers of loose round bales")
     actions.add_parser("doors", help="Check the last van's door gaps in metres").add_argument(

@@ -45,7 +45,15 @@ Use `python deploy.py cargo-install` to install this companion or `python deploy
 
 With the train and cargo companions installed, `python deploy.py hay-install` adds the hay loader. Stop with an empty 28 ft dry van at the end of the train and open both doors. Run `python beam.py hay --load` once to place loose round bales on their sides. Use `python beam.py hay` to count the bales remaining in the trailer and read their positions in metres from the rear floor. The bales are separate physics objects, so performance can drop and they can roll out as soon as the trailer tilts.
 
-Use `python deploy.py hay-remove` with the game closed to remove this companion. A full uninstall removes all four ZIPs.
+Use `python deploy.py hay-remove` with the game closed to remove this companion.
+
+## Freight
+
+Run `python deploy.py freight-install` to add the freight companion. With the train companion present, `python beam.py release` disconnects all modern fifth-wheel and pintle links in the current road train and checks every connection. Vehicles stay in place.
+
+Use `python beam.py heavyvan --spawn` to spawn and drive an H-Series delivery van with six boxes carrying 800 kg each. Use `--ahead` and `--right` to choose a clear spot. Run `python beam.py heavyvan` without the spawn flag to check the active vehicle's XL cargo. This custom van stays outside the generic cleanup list.
+
+Use `python deploy.py freight-remove` with the game closed to remove the companion. A full uninstall removes all five ZIPs.
 
 ## Verification
 

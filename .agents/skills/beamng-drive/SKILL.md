@@ -21,6 +21,8 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 | Open both rear doors of the last dry van | `doors --open` or `doors` to check latch gaps |
 | Read the camera or set orbit distance in metres | `camera` or `camera --distance 25.5` |
 | Stack 22 loose rounds in an empty last 28 ft dry van | Stop, open both doors, then `hay --load` once. Use `hay` to count remaining bales. |
+| Release all fifth-wheel and pintle links in the road train | `release` |
+| Enter a box van with 4,800 kg cargo | `heavyvan --spawn --ahead 15` or `heavyvan` to verify cargo |
 | Release the trailer | `detach` |
 | Set traffic to six or stop traffic | `traffic 6` or `traffic 0` |
 | Pause or resume physics | `pause` or `resume` |

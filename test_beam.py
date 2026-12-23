@@ -23,6 +23,10 @@ class PackageTests(unittest.TestCase):
             with zipfile.ZipFile(path.with_name("codexhay.zip")) as archive:
                 self.assertIn("scripts/codexhay/modScript.lua", archive.namelist())
             deploy.hay(path, remove=True)
+            deploy.freight(path)
+            with zipfile.ZipFile(path.with_name("codexfreight.zip")) as archive:
+                self.assertIn("scripts/codexfreight/modScript.lua", archive.namelist())
+            deploy.freight(path, remove=True)
             with zipfile.ZipFile(path.with_name("codexcargo.zip")) as archive:
                 self.assertIn("scripts/codexcargo/modScript.lua", archive.namelist())
             deploy.cargo(path, remove=True)
@@ -61,6 +65,20 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_release_checks_every_link(self, request, sleep):
+        request.side_effect = [{"requested": 3}, {"checked": 3, "connected": 1},
+                               {"checked": 3, "connected": 0}]
+        self.assertEqual(beam.run("release"), {"released": 3})
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_heavyvan_requires_driver_switch(self, request, sleep):
+        request.side_effect = [{"id": 31, "kg": 4800}, {"id": 17, "kg": 0}]
+        with self.assertRaises(beam.GatewayError):
+            beam.run("heavyvan", spawn=True)
+
     @patch("beam.request")
     def test_hay_targets_current_tail(self, request):
         request.side_effect = [{"train": [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 4}]},
