@@ -53,7 +53,9 @@ Run `python deploy.py freight-install` to add the freight companion. With the tr
 
 Use `python beam.py heavyvan --spawn` to spawn and drive an H-Series delivery van with six boxes carrying 800 kg each. Use `--ahead` and `--right` to choose a clear spot. Run `python beam.py heavyvan` without the spawn flag to check the active vehicle's XL cargo. This custom van stays outside the generic cleanup list.
 
-Use `python deploy.py freight-remove` with the game closed to remove the companion. A full uninstall removes all five ZIPs.
+Use `python deploy.py freight-remove` with the game closed to remove the companion.
+
+For the H-Series box van, install the door controls with `python deploy.py van-install`. Use `python beam.py vandoors --open` to open both rear doors or `python beam.py vandoors` to measure door gaps and count XL boxes whose centers are still inside the cargo bay. Use `python deploy.py van-remove` with the game closed to remove the companion. A full uninstall removes all six ZIPs.
 
 ## Verification
 

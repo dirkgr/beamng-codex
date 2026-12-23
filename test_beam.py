@@ -67,6 +67,17 @@ class PackageTests(unittest.TestCase):
 class CommandTests(unittest.TestCase):
     @patch("beam.time.sleep")
     @patch("beam.request")
+    def test_h_series_doors_follow_player(self, request, sleep):
+        request.side_effect = [{"player": {"id": 9, "model": "van"}},
+                               {"left": 0, "right": 0},
+                               {"left": 1, "right": 1, "inside": 6, "kg": 4800}]
+        state = beam.run(**beam.parse(["vandoors", "--open"]))
+        self.assertEqual(state["inside"], 6)
+        self.assertEqual(request.call_args_list[1].kwargs, {"id": 9, "open": True})
+        request.assert_called_with("vandoors", id=9)
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
     def test_release_checks_every_link(self, request, sleep):
         request.side_effect = [{"requested": 3}, {"checked": 3, "connected": 1},
                                {"checked": 3, "connected": 0}]

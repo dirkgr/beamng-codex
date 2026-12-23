@@ -78,13 +78,19 @@ def run(action, **params):
     if action == "hay":
         tail = request("train")["train"][-1]["id"]
         return request("hay", tail=tail, **params)
-    if action == "doors":
-        tail = request("train")["train"][-1]["id"]
-        state = request("doors", tail=tail, **params)
+    if action in ("doors", "vandoors"):
+        if action == "vandoors":
+            player = request("status").get("player")
+            if not player or player["model"] != "van":
+                raise GatewayError("Enter an H-Series box van first")
+            target = {"id": player["id"]}
+        else:
+            target = {"tail": request("train")["train"][-1]["id"]}
+        state = request(action, **target, **params)
         if params.get("open"):
             for _ in range(12):
                 time.sleep(0.25)
-                state = request("doors", tail=tail)
+                state = request(action, **target)
                 if min(state["left"], state["right"]) > 0.35:
                     break
             else:
@@ -141,6 +147,8 @@ def parse(argv):
         "--load", action="store_true", help="Stack two layers of loose round bales")
     actions.add_parser("doors", help="Check the last van's door gaps in metres").add_argument(
         "--open", action="store_true", help="Open both rear doors")
+    actions.add_parser("vandoors", help="Check H-Series doors and XL cargo inside").add_argument(
+        "--open", action="store_true", help="Open both rear doors on the active box van")
     actions.add_parser("camera", help="Read camera or set orbit distance in metres").add_argument(
         "--distance", type=float)
     train = actions.add_parser("train", help="Inspect the coupled road train")
