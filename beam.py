@@ -60,6 +60,10 @@ def add_trailer():
 
 
 def run(action, **params):
+    # Older gateways must reject new options instead of silently ignoring them.
+    if action == "spawn" and params.keys() - {"model", "config", "ahead", "right", "count",
+                                             "spacing", "along", "enter"}:
+        return request("place", **params)
     if action == "sprint" and params.get("spawn"):
         result = request("sprint", spawn=True)
         time.sleep(0.7)
@@ -188,16 +192,32 @@ def parse(argv):
     attach.add_argument("--config")
     clear = actions.add_parser("clear", help="Remove gateway spawns except player and coupled vehicles")
     clear.add_argument("id", type=int, nargs="?")
-    spawn = actions.add_parser("spawn", help="Place a centered row relative to the player, in metres")
+    spawn = actions.add_parser("spawn", help="Place a row relative to a vehicle or at world coordinates")
     spawn.add_argument("model")
     spawn.add_argument("--config")
-    spawn.add_argument("--ahead", type=float, default=20, help="Negative for behind")
-    spawn.add_argument("--right", type=float, default=0, help="Negative for left")
+    frame = spawn.add_mutually_exclusive_group()
+    frame.add_argument("--at", nargs=3, type=float, metavar=("X", "Y", "Z"))
+    frame.add_argument("--anchor", type=int, help="Reference vehicle ID (defaults to player)")
+    spawn.add_argument("--level", help="Require this map key before spawning")
+    spawn.add_argument("--heading", type=float, help="World degrees clockwise from +Y, with --at")
+    spawn.add_argument("--yaw", type=float, help="Degrees right of the reference vehicle")
+    spawn.add_argument("--ahead", type=float, help="Negative for behind (default 20 m)")
+    spawn.add_argument("--right", type=float, help="Negative for left")
+    spawn.add_argument("--up", type=float, help="Height above the reference vehicle in metres")
     spawn.add_argument("--count", type=int, default=1)
     spawn.add_argument("--spacing", type=float, default=3)
     spawn.add_argument("--along", action="store_true", help="Line up front to back")
     spawn.add_argument("--enter", action="store_true", help="Switch into the new vehicle")
     args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
+    if args["action"] == "spawn":
+        if "at" in args:
+            if args.keys() & {"ahead", "right", "up", "yaw"}:
+                parser.error("--at accepts --heading, not relative offsets")
+        else:
+            if "heading" in args:
+                parser.error("--heading requires --at")
+            args.setdefault("ahead", 20)
+            args.setdefault("right", 0)
     if args["action"] == "attach":
         if "id" not in args:
             args.setdefault("model", "boxutility")

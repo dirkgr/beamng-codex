@@ -1,4 +1,4 @@
--- All coordinates are metres in the player's frame at execution time.
+-- Positions in metres. Heading is clockwise from world +Y.
 local M = {}
 local owned = {}
 local loading = false
@@ -25,8 +25,17 @@ end
 
 local function info(veh)
   local p = veh:getPosition()
+  local dir = veh:getDirectionVector()
   return {id = veh:getID(), model = veh:getJBeamFilename(),
+    heading = math.deg(math.atan2(dir.x, dir.y)) % 360,
     pos = {p.x, p.y, p.z}, speed = veh:getVelocity():length()}
+end
+
+local function target(veh, id)
+  if not id then return veh end
+  local obj = getObjectByID(number(id, 1, 2147483647, true))
+  check(obj and obj:getClassName() == "BeamNGVehicle" and obj:getActive(), "No active vehicle at that ID")
+  return obj
 end
 
 local function trailerLink(id)
@@ -79,41 +88,59 @@ local function nearby(veh, data)
   return {nearby = found}
 end
 
-local function spawnOne(veh, data, ahead, right, enter)
+local function spawnOne(data, pos, dir, up, enter)
   modelInfo(data.model)
   if data.config then
     check(core_vehicles.getConfig(data.model, identifier(data.config)), "Unknown configuration")
   end
-  local dir = veh:getDirectionVector()
-  local up = veh:getDirectionVectorUp()
   local obj = check(core_vehicles.spawnNewVehicle(data.model, {
     config = data.config, autoEnterVehicle = enter, removeTraffic = false,
-    pos = veh:getPosition() + dir * ahead + dir:cross(up) * right,
+    pos = pos,
     rot = quatFromDir(dir, up)
   }), "BeamNG could not spawn the requested model")
   owned[obj:getID()] = true
   return obj
 end
 
+local function frame(veh, data)
+  if data.level then check(data.level == getCurrentLevelIdentifier(), "Wrong level") end
+  local origin, forward, up
+  if data.at then
+    check(not data.anchor and not data.ahead and not data.right and not data.up and not data.yaw,
+      "World coordinates cannot use relative offsets")
+    check(type(data.at) == "table" and #data.at == 3, "Expected X Y Z")
+    origin = vec3(number(data.at[1], -100000, 100000), number(data.at[2], -100000, 100000),
+      number(data.at[3], -10000, 10000))
+    forward, up = vec3(0,1,0), vec3(0,0,1)
+  else
+    check(not data.heading, "Use yaw for relative placement")
+    local ref = target(veh, data.anchor)
+    forward, up = ref:getDirectionVector(), ref:getDirectionVectorUp()
+    origin = ref:getPosition() + forward * number(data.ahead or 20, -500, 500)
+      + forward:cross(up) * number(data.right or 0, -500, 500) + up * number(data.up or 0, -100, 100)
+  end
+  local angle = math.rad(number(data.heading or data.yaw or 0, -360, 360))
+  return origin, forward * math.cos(angle) + forward:cross(up) * math.sin(angle), up
+end
+
 local function place(veh, data)
   local count = number(data.count, 1, 12, true)
-  local ahead = number(data.ahead, -500, 500)
-  local right = number(data.right, -500, 500)
   local spacing = number(data.spacing, 0.5, 50)
   check(not data.enter or count == 1, "Enter only one vehicle")
-  local ids, positions = {}, {}
+  local origin, dir, up = frame(veh, data)
+  local axis = data.along and dir or dir:cross(up)
+  local ids, positions, objects = {}, {}, {}
   for i = 1, count do
     local offset = (i - (count + 1) / 2) * spacing
-    local x = ahead + (data.along and offset or 0)
-    local y = right + (data.along and 0 or offset)
-    check(x*x + y*y >= 9, "Keep spawns at least 3 m away")
-    positions[i] = {x, y}
+    positions[i] = origin + axis * offset
+    check((positions[i] - veh:getPosition()):length() >= 3, "Keep spawns at least 3 m away")
   end
   for _, pos in ipairs(positions) do
-    local obj = spawnOne(veh, data, pos[1], pos[2], data.enter == true)
+    local obj = spawnOne(data, pos, dir, up, data.enter == true)
     table.insert(ids, obj:getID())
+    table.insert(objects, info(obj))
   end
-  return {spawned = ids}
+  return {spawned = ids, objects = objects}
 end
 
 local function attach(veh, data)
@@ -132,7 +159,8 @@ local function attach(veh, data)
     check(trailer:getVelocity():length() < 0.5, "Stop the trailer first")
   else
     check(modelInfo(data.model).model.Type == "Trailer", "Expected a trailer model")
-    trailer = spawnOne(veh, data, -12, 0, false)
+    local dir = veh:getDirectionVector()
+    trailer = spawnOne(data, veh:getPosition() - dir * 12, dir, veh:getDirectionVectorUp(), false)
   end
   local tid = trailer:getID()
   -- The tow vehicle has a couplerTag, whereas the tongue has a passive tag.
@@ -192,7 +220,7 @@ local function detach(veh)
   return {detaching = link.trailerId}
 end
 
-local commands = {spawn = place, clear = clear, traffic = traffic, attach = attach,
+local commands = {spawn = place, place = place, clear = clear, traffic = traffic, attach = attach,
   detach = detach, nearby = nearby}
 function M.run(data)
   local veh = getPlayerVehicle(0)

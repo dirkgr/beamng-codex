@@ -72,6 +72,15 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.request")
+    def test_extended_placement_fails_closed_on_old_gateway(self, request):
+        beam.run(**beam.parse(["spawn", "van", "--at", "10", "20", "30", "--heading", "90"]))
+        self.assertEqual(request.call_args.args, ("place",))
+        self.assertNotIn("ahead", request.call_args.kwargs)
+        beam.run(**beam.parse(["spawn", "van"]))
+        self.assertEqual(request.call_args.args, ("spawn",))
+        self.assertEqual(request.call_args.kwargs["ahead"], 20)
+
     @patch("beam.time.sleep")
     @patch("beam.request")
     def test_finish_checks_both_sides_and_never_repeats(self, request, sleep):
