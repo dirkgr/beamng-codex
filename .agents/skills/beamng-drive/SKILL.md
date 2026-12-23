@@ -18,6 +18,8 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 | Hitch an existing trailer | `attach --id 1234` using the actual ID from `nearby` |
 | Check the entire road train | `train` |
 | Add one 28 ft dry van at the tail, inserting a dolly as needed | `train --add` |
+| Open both rear doors of the last dry van | `doors --open` or `doors` to check latch gaps |
+| Read the camera or set orbit distance in metres | `camera` or `camera --distance 25.5` |
 | Release the trailer | `detach` |
 | Set traffic to six or stop traffic | `traffic 6` or `traffic 0` |
 | Pause or resume physics | `pause` or `resume` |

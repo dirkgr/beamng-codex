@@ -33,6 +33,14 @@ Install the companion with `python deploy.py train-install` after installing the
 
 If the client cannot connect, check that the mod is active in BeamNG and that the game has reached its menu. Check `beamng.log` in the user folder for `codexdrive` and port 29841. A Codex sandbox may block loopback and require permission to run the client. If a request times out, use `status` or `nearby` to check the outcome before repeating it.
 
+## Trailer doors and camera
+
+The removable `codexcargo.zip` companion adds `python beam.py doors --open` for the last dry van in a road train. It uses the train companion to verify which van is last. Run `python beam.py doors` to read the distance between each door and its latch in metres.
+
+Read the driving camera with `python beam.py camera`. Set the orbit distance with `python beam.py camera --distance 25.5`. This selects orbit mode if needed. The actual position can differ slightly as the camera follows the truck.
+
+Use `python deploy.py cargo-install` to install this companion or `python deploy.py cargo-remove` to remove it with the game closed. A full uninstall removes all three ZIPs.
+
 ## Verification
 
 Tested with BeamNG.drive 0.41.0.0 on Windows using Small Island, a D-Series pickup with the `d25_crew_4wd_A` configuration, and a `boxutility` trailer. Other vehicles need matching hitch nodes. The detach tool supports ordinary tow hitches, gooseneck, pintle and legacy fifth-wheel tags. Some specialized hitches require an in-game release.

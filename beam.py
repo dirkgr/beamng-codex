@@ -60,6 +60,22 @@ def add_trailer():
 
 
 def run(action, **params):
+    if action == "doors":
+        tail = request("train")["train"][-1]["id"]
+        state = request("doors", tail=tail, **params)
+        if params.get("open"):
+            for _ in range(12):
+                time.sleep(0.25)
+                state = request("doors", tail=tail)
+                if min(state["left"], state["right"]) > 0.35:
+                    break
+            else:
+                raise GatewayError(f"Door opening unconfirmed, latch distances in metres: {state}")
+        return state
+    if action == "camera" and "distance" in params:
+        request("camera", **params)
+        time.sleep(0.65)
+        return request("camera")
     if action == "train" and params.get("add"):
         return add_trailer()
     result = request(action, **params)
@@ -98,6 +114,10 @@ def parse(argv):
     actions.add_parser("freeroam", help="Start a map from the menu").add_argument("level")
     actions.add_parser("traffic", help="Replace AI traffic with 0-20 vehicles").add_argument("count", type=int)
     actions.add_parser("detach", help="Release the player's trailer")
+    actions.add_parser("doors", help="Check the last van's door gaps in metres").add_argument(
+        "--open", action="store_true", help="Open both rear doors")
+    actions.add_parser("camera", help="Read camera or set orbit distance in metres").add_argument(
+        "--distance", type=float)
     train = actions.add_parser("train", help="Inspect the coupled road train")
     train.add_argument("--add", action="store_true", help="Append a 28 ft van with a dolly if needed")
     attach = actions.add_parser("attach", help="Hitch a fresh trailer or an existing trailer by ID")

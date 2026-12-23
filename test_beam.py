@@ -18,6 +18,10 @@ class PackageTests(unittest.TestCase):
             deploy.deploy(path)
             original = path.read_bytes()
             deploy.roadtrain(path)
+            deploy.cargo(path)
+            with zipfile.ZipFile(path.with_name("codexcargo.zip")) as archive:
+                self.assertIn("scripts/codexcargo/modScript.lua", archive.namelist())
+            deploy.cargo(path, remove=True)
             companion = path.with_name("codexroadtrain.zip")
             with zipfile.ZipFile(companion) as archive:
                 self.assertIn("scripts/codexroadtrain/modScript.lua", archive.namelist())
@@ -53,6 +57,17 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_open_last_only_and_wait_for_both_doors(self, request, sleep):
+        request.side_effect = [{"train": [{"id": 1}, {"id": 2}, {"id": 3}]},
+                               {"left": 0, "right": 0}, {"left": 1, "right": 0},
+                               {"left": 2, "right": 1}]
+        self.assertEqual(beam.run("doors", open=True), {"left": 2, "right": 1})
+        calls = request.call_args_list[1:]
+        self.assertEqual([c.kwargs["tail"] for c in calls], [3, 3, 3])
+        self.assertEqual([c.kwargs.get("open", False) for c in calls], [True, False, False])
+
     @patch("beam.time.sleep")
     @patch("beam.request")
     def test_dolly_then_trailer(self, request, sleep):
