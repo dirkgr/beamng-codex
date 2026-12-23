@@ -15,7 +15,8 @@ local function number(x, lo, hi, integer)
 end
 
 local function identifier(name)
-  check(type(name) == "string" and #name <= 100 and name:match("^[%w_%- ]+$"), "Expected a model or config key")
+  check(type(name) == "string" and #name <= 100 and name:match("^[%w_%.%- ]+$")
+    and name:find("[%w_]") and not name:find("..", 1, true), "Expected a model or config key")
   return name
 end
 
@@ -129,6 +130,7 @@ local function place(veh, data)
   local spacing = number(data.spacing, 0.5, 50)
   check(not data.enter or count == 1, "Enter only one vehicle")
   local origin, dir, up = frame(veh, data)
+  local source = data.like and target(veh, data.like)
   local axis = data.along and dir or dir:cross(up)
   local ids, positions, objects = {}, {}, {}
   for i = 1, count do
@@ -138,7 +140,7 @@ local function place(veh, data)
   end
   local ok, err = pcall(function()
     for _, pos in ipairs(positions) do
-      local config, expected = build.prepare(data)
+      local config, expected = build.prepare(data, source)
       local obj = spawnOne(data, pos, dir, up, config)
       table.insert(ids, obj:getID())
       if expected then build.verify(obj, expected) end

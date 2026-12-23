@@ -210,8 +210,8 @@ def parse_build(parser, args):
                 parser.error("--copy expects CONFIG:SLOT[,SLOT...]")
             donors.append(dict(config=config, slots=slots.split(",")))
         args["copy"] = donors
-    if args.keys() & {"parts", "vars", "copy", "payload"} and not args.get("config"):
-        parser.error("Specify a base --config for custom builds")
+    if args.keys() & {"parts", "vars", "copy", "payload"} and not (args.get("config") or args.get("like")):
+        parser.error("Specify a base --config or --like vehicle ID for custom builds")
 
 
 def parse(argv):
@@ -270,7 +270,9 @@ def parse(argv):
     clear.add_argument("id", type=int, nargs="?")
     spawn = actions.add_parser("spawn", help="Place a row relative to a vehicle or at world coordinates")
     spawn.add_argument("model")
-    spawn.add_argument("--config")
+    base = spawn.add_mutually_exclusive_group()
+    base.add_argument("--config")
+    base.add_argument("--like", type=int, metavar="ID", help="Start from this vehicle's parts and tuning")
     spawn.add_argument("--part", action="append", metavar="SLOT=PART", help="Repeatable. SLOT= to remove")
     spawn.add_argument("--copy", action="append", metavar="CONFIG:SLOT[,SLOT...]",
                        help="Copy named slots from another configuration of this model")

@@ -55,7 +55,9 @@ function M.inspect(veh)
   local cargo, count, mass = 0, 0, 0
   for _, n in pairs(bundle.vdata.nodes) do
     mass = mass + (n.nodeWeight or 0)
-    if type(n.name) == "string" and n.name:match("^box_[FR]?[A-H]_6$") then
+    -- Other box sizes share node names but have different tare weights.
+    if type(n.name) == "string" and n.name:match("^box_[FR]?[A-H]_6$")
+        and (not n.partOrigin or n.partOrigin:match("^cargo_load_box_XL_")) then
       cargo = cargo + n.nodeWeight - 1.7
       count = count + 1
     end

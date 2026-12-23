@@ -111,6 +111,23 @@ class GatewayTests(unittest.TestCase):
                 self.run_lua(config="base", enter=True, **opts)
             self.assertTrue(self.lua.eval("player==fleet[1] and #fleet==1"))
 
+    def test_live_base_is_independent_and_supports_decimal_part_names(self):
+        self.lua.execute("""
+          bundle.config.partsTree={children={
+            van_engine={chosenPartName="van_engine_v8_4.5"},
+            a={id="wheel",path="/a/wheel",chosenPartName="left"},
+            b={id="wheel",path="/b/wheel",chosenPartName="right"}}}
+          bundle.vdata.variables={["$boost"]={val=8}}
+          bundle.vdata.nodes={{name="box_A_6",nodeWeight=5,partOrigin="cargo_load_box_L_A"}}
+        """)
+        self.assertEqual(self.run_lua("payload").boxes, 0)
+        row = self.run_lua(like=1, parts={"van_engine": "van_engine_v8_4.5"})
+        self.assertEqual(row.objects[1].applied.source, 1)
+        self.assertEqual(self.lua.eval("fleet[2].config.parts['/b/wheel']"), "right")
+        self.assertEqual(self.lua.eval("fleet[2].config.vars['$boost']"), 8)
+        with self.assertRaises(LuaError):
+            self.run_lua(model="dryvan", like=1)
+
     def test_xl_distribution_and_load_readback(self):
         self.lua.execute("""
           function jsonReadFile(path)

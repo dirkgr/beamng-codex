@@ -3,7 +3,8 @@ local M = {}
 local payload = require("codexdrive/payload")
 
 local function key(s)
-  if type(s) ~= "string" or #s > 120 or not s:match("^[%w_%- ]+$") then
+  if type(s) ~= "string" or #s > 120 or not s:match("^[%w_%.%- ]+$")
+      or s:find("..", 1, true) or not s:find("[%w_]") then
     error("Expected a simple model, configuration, slot or part name", 0)
   end
   return s
@@ -19,12 +20,17 @@ local function stock(model, name)
 end
 
 local function selected(bundle)
-  local parts, ambiguous = {}, {}
+  local parts, paths, ambiguous = {}, {}, {}
   local function visit(node)
     for id, child in pairs(node.children or {}) do
       local slot = child.id or id
-      if parts[slot] ~= nil then ambiguous[slot] = true end
-      parts[slot] = child.chosenPartName or ""
+      if parts[slot] ~= nil then
+        -- The game's flat format uses full paths for repeated slot IDs.
+        parts[paths[slot]] = parts[slot]
+        parts[slot], ambiguous[slot] = nil, true
+      end
+      paths[slot] = child.path
+      parts[ambiguous[slot] and child.path or slot] = child.chosenPartName or ""
       visit(child)
     end
   end
@@ -32,7 +38,6 @@ local function selected(bundle)
   if not next(parts) then
     for k,v in pairs(bundle.chosenParts or bundle.config.parts or {}) do parts[k] = v end
   end
-  for slot in pairs(ambiguous) do parts[slot] = nil end
   return parts
 end
 
@@ -63,10 +68,22 @@ function M.inspect(obj, data)
   return result
 end
 
-function M.prepare(data)
-  if not (data.parts or data.vars or data.copy or data.payload) then return data.config end
-  local cfg = stock(data.model, data.config)
+local function fromVehicle(obj, model)
+  if obj:getJBeamFilename() ~= model then error("Source model changed or does not match", 0) end
+  local bundle = core_vehicle_manager.getVehicleData(obj:getID())
+  local cfg = {format = 2, model = model, mainPartName = bundle.config.mainPartName,
+    parts = selected(bundle), vars = {}}
+  if not next(cfg.parts) then error("Source has no resolved parts", 0) end
+  for k, spec in pairs(variables(bundle)) do cfg.vars[k] = spec.value end
+  return cfg
+end
+
+function M.prepare(data, source)
+  if not (source or data.parts or data.vars or data.copy or data.payload) then return data.config end
+  if source and data.config then error("Choose one base configuration", 0) end
+  local cfg = source and fromVehicle(source, data.model) or stock(data.model, data.config)
   local expected = {parts = {}, vars = {}}
+  if source then expected.source = source:getID() end
   local function assign(slot, part)
     key(slot)
     if part ~= "" then key(part) end
