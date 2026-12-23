@@ -25,6 +25,12 @@ The installer targets `%USERPROFILE%\AppData\Local\BeamNG\BeamNG.drive\current\m
 
 Reinstalling rotates the key. The installer leaves unrelated archives alone and never edits Steam files. The skill and source stay in this repository after uninstalling.
 
+## Road trains
+
+The optional `codexroadtrain.zip` companion adds `python beam.py train` to inspect every coupled unit. Use `python beam.py train --add` while stopped with physics running and clear space behind you. Each call appends one 28-foot dry van, inserting a converter dolly if the last trailer has a pintle hitch. Start with a modern fifth-wheel tractor. Check the chain after each addition. A failed attachment can leave a loose unit, so inspect `nearby` before retrying.
+
+Install the companion with `python deploy.py train-install` after installing the main gateway. Use `python deploy.py train-remove` with the game closed to remove just the companion. The full uninstall removes both ZIPs.
+
 If the client cannot connect, check that the mod is active in BeamNG and that the game has reached its menu. Check `beamng.log` in the user folder for `codexdrive` and port 29841. A Codex sandbox may block loopback and require permission to run the client. If a request times out, use `status` or `nearby` to check the outcome before repeating it.
 
 ## Verification

@@ -39,7 +39,29 @@ def request(action, **params):
         conn.close()
 
 
+def add_trailer():
+    """Extend the current train one trailer, inserting a dolly if needed."""
+    units = request("train")["train"]
+    for _ in range(2):
+        parent = units[-1]["id"]
+        link = request("extend", tail=parent)
+        end = time.monotonic() + 7
+        while time.monotonic() < end:
+            time.sleep(0.4)
+            updated = request("train")["train"]
+            if [u["id"] for u in updated] == [u["id"] for u in units] + [link["attaching"]]:
+                break
+        else:
+            raise GatewayError(f"Unconfirmed {link}. Check train and nearby before retrying.")
+        units = updated
+        if units[-1]["model"] == "dryvan":
+            return {"train": units}
+    raise GatewayError("Only the dolly was attached. Check train before retrying.")
+
+
 def run(action, **params):
+    if action == "train" and params.get("add"):
+        return add_trailer()
     result = request(action, **params)
     if action not in ("traffic", "attach", "detach", "freeroam"):
         return result
@@ -76,6 +98,8 @@ def parse(argv):
     actions.add_parser("freeroam", help="Start a map from the menu").add_argument("level")
     actions.add_parser("traffic", help="Replace AI traffic with 0-20 vehicles").add_argument("count", type=int)
     actions.add_parser("detach", help="Release the player's trailer")
+    train = actions.add_parser("train", help="Inspect the coupled road train")
+    train.add_argument("--add", action="store_true", help="Append a 28 ft van with a dolly if needed")
     attach = actions.add_parser("attach", help="Hitch a fresh trailer or an existing trailer by ID")
     source = attach.add_mutually_exclusive_group()
     source.add_argument("model", nargs="?")

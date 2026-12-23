@@ -12,6 +12,19 @@ import deploy
 
 
 class PackageTests(unittest.TestCase):
+    def test_companion_preserves_main_mod(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / deploy.NAME
+            deploy.deploy(path)
+            original = path.read_bytes()
+            deploy.roadtrain(path)
+            companion = path.with_name("codexroadtrain.zip")
+            with zipfile.ZipFile(companion) as archive:
+                self.assertIn("scripts/codexroadtrain/modScript.lua", archive.namelist())
+            deploy.roadtrain(path, remove=True)
+            self.assertFalse(companion.exists())
+            self.assertEqual(original, path.read_bytes())
+
     def test_deploy_rotate_and_remove(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / deploy.NAME
@@ -40,6 +53,18 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_dolly_then_trailer(self, request, sleep):
+        initial = [{"model": "percheron", "id": 1}, {"model": "dryvan", "id": 2}]
+        middle = initial + [{"model": "dolly", "id": 3}]
+        final = middle + [{"model": "dryvan", "id": 4}]
+        request.side_effect = [{"train": initial}, {"attaching": 3}, {"train": initial},
+                               {"train": middle}, {"attaching": 4}, {"train": final}]
+        self.assertEqual(beam.run("train", add=True)["train"], final)
+        self.assertEqual([c.kwargs["tail"] for c in request.call_args_list if c.args[0] == "extend"],
+                         [2, 3])
+
     def test_existing_trailer_has_no_model(self):
         self.assertEqual(beam.parse(["attach", "--id", "42"]), {"action": "attach", "id": 42})
         self.assertEqual(beam.parse(["attach"])["model"], "boxutility")

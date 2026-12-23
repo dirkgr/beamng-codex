@@ -12,6 +12,32 @@ SOURCE = Path(__file__).resolve().parent / "mod"
 NAME = "codexdrive.zip"
 KEY = "scripts/codexdrive/access.txt"
 MARKER = b"codexdrive local installation v1"
+TRAIN_MARKER = b"codexdrive road train companion v1"
+
+
+def roadtrain(path, remove=False):
+    target = path.with_name("codexroadtrain.zip")
+    if target.is_symlink():
+        raise ValueError(f"Refusing to modify symlink {target}")
+    if target.exists():
+        with zipfile.ZipFile(target) as archive:
+            if archive.comment != TRAIN_MARKER:
+                raise ValueError(f"Unrecognized archive, leaving {target} alone")
+    if remove:
+        target.unlink(missing_ok=True)
+        return
+    access_key(path)
+    source = SOURCE.parent / "roadtrain"
+    script = "scripts/codexroadtrain/modScript.lua"
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as out:
+        staging = Path(out.name)
+    try:
+        with zipfile.ZipFile(staging, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.comment = TRAIN_MARKER
+            archive.write(source / script, script)
+        staging.replace(target)
+    finally:
+        staging.unlink(missing_ok=True)
 
 
 def mod_path():
@@ -52,11 +78,17 @@ def deploy(path, remove=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "uninstall"])
+    parser.add_argument("action", choices=["install", "uninstall", "train-install", "train-remove"])
     args = parser.parse_args()
     target = mod_path()
     try:
-        deploy(target, args.action == "uninstall")
+        if args.action.startswith("train-"):
+            roadtrain(target, args.action == "train-remove")
+            target = target.with_name("codexroadtrain.zip")
+        else:
+            if args.action == "uninstall":
+                roadtrain(target, remove=True)
+            deploy(target, args.action == "uninstall")
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         parser.exit(1, f"{error}\n")
     print(f"{args.action} complete for {target}")

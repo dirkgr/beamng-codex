@@ -16,6 +16,8 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 | Spawn and drive a tow-equipped pickup | `spawn pickup --config d25_crew_4wd_A --ahead 12 --enter` |
 | Hitch a new utility trailer | `attach boxutility` |
 | Hitch an existing trailer | `attach --id 1234` using the actual ID from `nearby` |
+| Check the entire road train | `train` |
+| Add one 28 ft dry van at the tail, inserting a dolly as needed | `train --add` |
 | Release the trailer | `detach` |
 | Set traffic to six or stop traffic | `traffic 6` or `traffic 0` |
 | Pause or resume physics | `pause` or `resume` |
@@ -27,3 +29,5 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 - Traffic replaces the AI group, up to 20 vehicles. For a relative change, check the active count first. Traffic is separate from `clear`.
 - Hitch while stopped with physics running. If the car lacks a hitch, explain and offer the pickup. Existing trailer IDs move that trailer to the player. Avoid spawning a duplicate when a trailer is already present.
 - The client waits for traffic, map and coupling confirmation. If a call times out, check `status` and `nearby` before taking further action. A trailer may have spawned without latching. Report any unconfirmed outcome clearly.
+
+- For a road train, inspect `train` first. A fifthwheel_v2 tractor takes a 28 ft dry van directly. Its rear pintle hitch takes a converter dolly and another van. Use `train --add` once per additional van while stopped with clear space behind the tail. Verify the full chain before reporting success.
