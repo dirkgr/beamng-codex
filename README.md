@@ -104,6 +104,12 @@ The removable `codexcargo.zip` companion adds `python beam.py doors --open` for 
 
 Read the driving camera with `python beam.py camera`. Set the orbit distance with `python beam.py camera --distance 25.5`. This selects orbit mode if needed. The actual position can differ slightly as the camera follows the truck.
 
+### Automatic trailer view
+
+Install or update the wagon companion with `python deploy.py wagon-install` while BeamNG is closed. After a confirmed hookup, the client widens the towing player's active orbit camera for trailers measuring at least 12 m (about 40 ft) and for multi-trailer trains. It sums the lengths of the connected units, including dollies, adds 10 m for the tractor and viewing space, rounds up to whole metres and caps the target at 120 m. An existing wider view stays put. Cockpit and other camera modes stay active.
+
+This applies to `attach`, `hitch`, entering a towing vehicle with `seat --enter`, `carrier --replace`, `train --add` and `wagon --add`. Add `--keep-camera` to skip the adjustment. For an existing trailer, run `python beam.py view 2 --fit-trailer` for Player 2 or substitute the driver's number. The client verifies changed distances. If only the camera check fails, the hitch result is still valid. Retry the view command alone.
+
 Use `python deploy.py cargo-install` to install this companion or `python deploy.py cargo-remove` to remove it with the game closed.
 
 ## Loose hay

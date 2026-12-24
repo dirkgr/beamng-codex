@@ -1,9 +1,9 @@
 ---
 name: beamng-drive
-description: Control the running BeamNG.drive game on this PC from chat. Use for live Freeroam requests such as customizing engines and cargo, placing props at coordinates, operating doors, adding traffic, hitching trailers or checking what's nearby. Skip for general gameplay advice or mod development.
+description: Control the running BeamNG.drive game on this PC from chat. Use for live Freeroam requests such as customizing engines and cargo, placing props at coordinates, operating doors, adding traffic, hitching trailers, adjusting split-screen cameras or checking what's nearby. Skip for general gameplay advice or mod development.
 ---
 
-Run `python beam.py` from the BeamNG Plugin repository root with one of the subcommands below. This talks to localhost on the gaming PC. When Codex blocks loopback networking, use its normal permission flow for the client. No game console, public server or phone-side script is needed.
+Launch through Steam for controller support when asked to start BeamNG. Run `python beam.py` from the BeamNG Plugin repository root with one of the subcommands below. This talks to localhost on the gaming PC. When Codex blocks loopback networking, use its normal permission flow for the client. No game console, public server or phone-side script is needed.
 
 Use `status` for context when needed. It reports player ID, speed in m/s, hitches, attached trailer ID, active traffic and gateway objects. A clear placement request can go straight to `spawn`. Positions are measured at execution. Keep replies short while the player drives.
 
@@ -40,9 +40,17 @@ Use `status` for context when needed. It reports player ID, speed in m/s, hitche
 
 - For a road train, inspect `train` first. A fifthwheel_v2 tractor takes a 28 ft dry van directly. Its rear pintle hitch takes a converter dolly and another van. Use `train --add` once per additional van while stopped with clear space behind the tail. Verify the full chain before reporting success.
 
+## Towing and split-screen
+
+- After giving anyone a long trailer (about 40 ft or longer) or multiple trailers, check the towing player's third-person view as part of the hookup. The wagon companion automatically widens an active orbit view after a confirmed hitch. Read the returned `camera` result. Preserve cockpit and other modes and any already wider view. An explicit camera preference wins. Pass `--keep-camera` to leave framing alone or when applying a separate requested zoom.
+- For an existing rig or if the camera check failed, run `view 2 --fit-trailer` with the correct player number. This uses the connected length plus 10 m and verifies any change. Never repeat a successful hitch just to adjust a camera. If the wagon companion is unavailable, use `camera` in single-player only and increase an active orbit distance to roughly 23 m for 40 ft, 25 m for 48 ft or 27 m for 53 ft. Avoid repeated doubling. In split-screen, use the player's own `view` command exclusively.
+- Check `seat 1` and `seat 2` before split-screen changes. Plain `spawn --enter`, `attach` and presets target Player 1. For an existing tractor with an empty modern fifth wheel, use `hitch 2 dryvan --config 48ft_loadingramp`. Stop with about 20 m clear behind it. For a new truck, spawn without entry using `--at` or `--anchor`, then `seat 2 --enter TRUCK_ID --trailer TRAILER_ID` with unoccupied gateway IDs. Verify the requested player, trailer and view for each driver separately.
+- Use `view 2` for a readout and `view 2 --scale 2` for an explicitly requested doubling. Use `wagon 2` to check all links and hay counts. Extend with `wagon 2 --add` while stopped with room behind the tail, before loading. It can replace an empty gateway dry van with a rear-hitch copy. Use `wagon 2 --load ID` once per empty dry van for loose bales, then verify counts. Use `door --id ID` for a specific trailer.
+- For an enclosed car hauler use `dryvan --config 48ft_loadingramp`. On request to replace an existing gateway train, stop with the loading lane clear, verify IDs with `wagon 2` and `status`, then use `carrier 2 --replace FIRST_ID DOLLY_ID LAST_ID --lower` with applicable IDs only. This removes listed units and nearby gateway hay. Check `carrier 2` for reach and both edge heights. Use `carrier 2 --lower` or `carrier 2 --raise` while stopped with the ramp clear.
+
 ## Compose new setups
 
-Prefer existing tools over new Lua. Use IDs from the current session. Run `status` or `nearby` to identify objects and read position and heading. For a connected trailer use its ID from `train`. Replace example ID 1234 with the real ID. These commands work with the main gateway alone.
+Prefer existing tools over new Lua. Use IDs from the current session. Run `status` or `nearby` to identify objects and read position and heading. For a connected trailer use its ID from `train`. Replace example ID 1234 with the real ID. The main gateway handles parts, placement, payloads and individual doors.
 
 - Inspect `parts` for the player, `parts --id 1234 --find engine` for a vehicle, `parts --id 1234 --slot van_engine` for slot candidates, or `parts --model us_semi --config t83_drag --find turbo` for stock parts. Use raw tuning units and the reported ranges.
 - Start a new build with `spawn MODEL --config CONFIG` or `spawn MODEL --like 1234` to copy parts and tuning of a live vehicle of that model. This leaves the original intact. Use `--enter` only when the player wants to drive the new vehicle. Copying does not carry over damage, paint or attachments.
@@ -50,11 +58,3 @@ Prefer existing tools over new Lua. Use IDs from the current session. Run `statu
 - Add `--payload KG` to an empty box body. For `van --config deliverytruck` and `dryvan --config 28ft` use 1–4800 kg, for `us_semi --config t83s_cargobox` use 1–8000, for `dryvan --config 48ft` or `53ft` use 1–6400. To hitch a loaded trailer spawn it separately and use `attach --id` with its returned ID. `payload --id 1234` reports configured XL load even after a spill. Use `vandoors` for a physical check in an H-Series.
 - For a specific door use `door` or `door --id 1234`, then pass the exact names to `door --id 1234 --open cargoDoorRLCoupler cargoDoorRRCoupler` or `--close`. Check latch gaps. A small gap alone cannot prove a damaged door locked.
 - Add `--anchor 1234` to position relative to another vehicle. Adjust height with `--up` and rotate clockwise with `--yaw`. For example `spawn dryvan --config 53ft --anchor 1234 --ahead 70 --yaw 90`. To place at known world coordinates use `--at X Y Z --heading DEG --level MAP` instead of relative options. Heading is clockwise from +Y toward +X. Check the returned position and heading. The reference point can be offset from the center.
-
-For local split-screen, inspect `seat 1` and `seat 2` first. Plain `spawn --enter`, `attach`, and presets target Player 1. For other players spawn without entry at a clear position using `--at` or `--anchor`. Then use `seat 2 --enter TRUCK_ID --trailer TRAILER_ID` for unoccupied gateway spawns with a modern fifth wheel, or omit the trailer for a single vehicle. Verify both seats afterward. Launch via Steam for controller support.
-
-For player-specific trains and cameras use `view 2`, `view 2 --scale 2`, `wagon 2`, and `wagon 2 --add` with space behind a stopped truck. Extend before loading. This can replace an empty gateway dry van with a rear-hitch copy. Use `wagon 2 --load ID` once per empty dry van for loose bales. Verify links and counts with `wagon 2` and use `door --id ID` for the specific trailer.
-
-For an enclosed car hauler use `dryvan --config 48ft_loadingramp`. On request to replace an existing gateway train, stop with the loading lane clear, verify IDs with `wagon 2` and `status`, then use `carrier 2 --replace FIRST_ID DOLLY_ID LAST_ID --lower` with the applicable IDs only. This removes listed units and nearby gateway hay. Check `carrier 2` for ramp reach and both edge heights. Use `carrier 2 --lower` or `carrier 2 --raise` while stopped to operate that ramp.
-
-To add a fresh trailer to an existing split-screen tractor with an empty modern fifth wheel, use `hitch 2 dryvan --config 48ft_loadingramp` with the correct player number. Stop first with clear space behind the truck. Verify the connection with `seat 2`.
