@@ -80,6 +80,8 @@ Omit the ID for the player. Use names from the vehicle's own readout. This works
 
 Install with `python deploy.py seats-install`. Check players individually with `python beam.py seat 1` and `python beam.py seat 2`. Spawn a vehicle without `--enter`. Use `python beam.py seat 2 --enter 1234` with the actual unoccupied gateway ID. To connect a matching fifth-wheel trailer before entry, add `--trailer 5678` with its spawned ID. The old vehicle remains in the world. Other commands default to Player 1. Remove this companion with `python deploy.py seats-remove` while the game is closed.
 
+With `python deploy.py wagon-install`, use `python beam.py view 2 --scale 2` to double Player 2's orbit distance. Use `python beam.py wagon 2` to check couplings and hay counts. While stopped with space behind, `python beam.py wagon 2 --add` extends a modern fifth-wheel train. It can replace an empty gateway dry van with a matching hitch-equipped copy. Use `python beam.py wagon 2 --load ID` once per empty dry van for a loose layer of round bales. Inspect the chain again and use `door --id ID` to operate the chosen trailer. Remove with `python deploy.py wagon-remove` while the game is closed.
+
 ## Road trains
 
 The optional `codexroadtrain.zip` companion adds `python beam.py train` to inspect every coupled unit. Use `python beam.py train --add` while stopped with physics running and clear space behind you. Each call appends one 28-foot dry van, inserting a converter dolly if the last trailer has a pintle hitch. Start with a modern fifth-wheel tractor. Check the chain after each addition. A failed attachment can leave a loose unit, so inspect `nearby` before retrying.

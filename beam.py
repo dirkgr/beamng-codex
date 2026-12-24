@@ -80,6 +80,29 @@ def door(id=None, operation=None, names=None):
 
 
 def run(action, **params):
+    if action == "view" and "scale" in params:
+        first = request("view", **params)
+        time.sleep(0.5)
+        state = request("view", player=params["player"])
+        if state["id"] != first["id"] or abs(state["distance"] - first["distance"]) > 0.05:
+            raise GatewayError(f"Check camera: {state}")
+        return dict(state, previous=first["previous"])
+    if action == "wagon" and params.get("add"):
+        player = params["player"]
+        state = request("wagon", player=player)
+        initial = len(state["train"])
+        for _ in range(3):
+            step = request("wagon", player=player, add=True, tail=state["train"][-1]["id"])
+            for _ in range(25):
+                time.sleep(0.3)
+                state = request("wagon", player=player)
+                if state["train"][-1]["id"] == step["attaching"]:
+                    break
+            else:
+                raise GatewayError(f"Hitch unconfirmed: {step}, {state}")
+            if len(state["train"]) > initial and state["train"][-1]["model"] == "dryvan":
+                return state
+        raise GatewayError(f"Check train: {state}")
     if action == "seat" and "enter" in params:
         player, truck = params["player"], params["enter"]
         previous = request("seat", player=player)["id"]
@@ -240,6 +263,14 @@ def parse(argv):
     seat.add_argument("player", type=int, choices=range(1, 5))
     seat.add_argument("--enter", type=int, help="Unoccupied gateway vehicle ID")
     seat.add_argument("--trailer", type=int, help="Attach this fifth-wheel trailer first")
+    view = actions.add_parser("view", help="Read or scale a player's orbit camera")
+    view.add_argument("player", type=int, choices=range(1, 5))
+    view.add_argument("--scale", type=float)
+    wagon = actions.add_parser("wagon", help="Inspect, extend or load a specific local player's train")
+    wagon.add_argument("player", type=int, choices=range(1, 5))
+    op = wagon.add_mutually_exclusive_group()
+    op.add_argument("--add", action="store_true")
+    op.add_argument("--load", type=int, metavar="TRAILER_ID")
     actions.add_parser("finish", help="Inspect the Hirochi finish line trailer").add_argument(
         "--place", action="store_true", help="Set an empty 53 ft dry van across hr_start")
     actions.add_parser("sprint", help="Inspect run-up and truck load at Hirochi").add_argument(

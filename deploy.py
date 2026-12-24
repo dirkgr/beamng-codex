@@ -39,6 +39,10 @@ def circuit(path, remove=False):
     return companion(path, "codexcircuit", "circuit", b"codexdrive circuit companion v1", remove)
 
 
+def wagon(path, remove=False):
+    return companion(path, "codexwagon", "wagon", b"codexdrive wagon companion v1", remove)
+
+
 def seats(path, remove=False):
     return companion(path, "codexseats", "seats", b"codexdrive seats companion v1", remove)
 
@@ -114,11 +118,14 @@ if __name__ == "__main__":
                                            "cargo-install", "cargo-remove", "hay-install", "hay-remove",
                                            "freight-install", "freight-remove", "van-install", "van-remove",
                                            "circuit-install", "circuit-remove", "sprint-install", "sprint-remove",
-                                           "seats-install", "seats-remove"])
+                                           "seats-install", "seats-remove", "wagon-install", "wagon-remove"])
     args = parser.parse_args()
     target = mod_path()
     try:
-        if args.action.startswith("seats-"):
+        if args.action.startswith("wagon-"):
+            wagon(target, args.action == "wagon-remove")
+            target = target.with_name("codexwagon.zip")
+        elif args.action.startswith("seats-"):
             seats(target, args.action == "seats-remove")
             target = target.with_name("codexseats.zip")
         elif args.action.startswith("sprint-"):
@@ -144,6 +151,7 @@ if __name__ == "__main__":
             target = target.with_name("codexroadtrain.zip")
         else:
             if args.action == "uninstall":
+                wagon(target, remove=True)
                 seats(target, remove=True)
                 sprint(target, remove=True)
                 circuit(target, remove=True)
