@@ -76,10 +76,39 @@ class PackageTests(unittest.TestCase):
 class CommandTests(unittest.TestCase):
     @patch("beam.time.sleep")
     @patch("beam.request")
+    def test_fit_player_two_once_after_confirmed_hitch(self, request, sleep):
+        fitted = {"id": 7, "distance": 25, "changed": True}
+        request.side_effect = [{"id": 7}, {"attaching": 23}, {"id": 7, "trailer": 23},
+                               fitted, {"id": 7, "mode": "orbit", "distance": 25}]
+        result = beam.run(**beam.parse(["hitch", "2", "dryvan", "--config", "48ft_loadingramp"]))
+        self.assertEqual(result["camera"], fitted)
+        self.assertEqual([call.args[0] for call in request.call_args_list],
+                         ["seat", "seatHitch", "seat", "fitView", "view"])
+        self.assertEqual(request.call_args_list[3].kwargs, {"player": 2, "trailer": 23})
+        request.assert_called_with("view", player=2)
+
+    @patch("beam.request")
+    def test_fit_existing_trailer_and_leave_cockpit_alone(self, request):
+        request.return_value = {"mode": "driver", "changed": False}
+        self.assertFalse(beam.run(**beam.parse(["view", "2", "--fit-trailer"]))["changed"])
+        request.assert_called_once_with("fitView", player=2)
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_camera_error_preserves_hitch_confirmation(self, request, sleep):
+        request.side_effect = [{"attaching": 40, "hitch": "fifthwheel_v2"}, {"trailer": 40},
+                               beam.GatewayError("Unknown command")]
+        result = beam.run("attach", id=40)
+        self.assertEqual(result["attached"], 40)
+        self.assertIn("warning", result["camera"])
+        request.assert_called_with("fitView", player=1, trailer=40)
+
+    @patch("beam.time.sleep")
+    @patch("beam.request")
     def test_hitch_waits_for_same_truck_and_new_trailer(self, request, sleep):
         final = {"id": 7, "trailer": 23}
         request.side_effect = [{"id": 7}, {"attaching": 23}, {"id": 7, "trailer": False}, final]
-        result = beam.run(**beam.parse(["hitch", "2", "dryvan", "--config", "48ft_loadingramp"]))
+        result = beam.run(**beam.parse(["hitch", "2", "dryvan", "--config", "48ft_loadingramp", "--keep-camera"]))
         self.assertEqual(result, final)
         self.assertEqual(request.call_args_list[1].kwargs,
                          dict(truck=7, player=2, model="dryvan", config="48ft_loadingramp"))
@@ -90,9 +119,11 @@ class CommandTests(unittest.TestCase):
     def test_carrier_waits_for_correct_hitch_then_road_contact(self, request, sleep):
         down = {"id": 52, "reach": 4.1, "tipHeight": 0.05}
         request.side_effect = [{"id": 11}, {"attaching": 52}, {"id": 11, "trailer": False},
-                               {"id": 11, "trailer": 52}, {"id": 52}, dict(down, tipHeight=1), down]
+                               {"id": 11, "trailer": 52}, {"id": 52}, dict(down, tipHeight=1), down,
+                               {"changed": False}]
         result = beam.run(**beam.parse(["carrier", "2", "--replace", "9", "13", "21", "--lower"]))
-        self.assertEqual(result, down)
+        self.assertEqual(result, dict(down, camera={"changed": False}))
+        request.assert_called_with("fitView", player=2, trailer=52)
         self.assertEqual(request.call_args_list[1].kwargs,
                          {"player": 2, "truck": 11, "replace": [9, 13, 21]})
         self.assertEqual(request.call_args_list[4].kwargs, {"player": 2, "operation": "lower"})
@@ -104,8 +135,9 @@ class CommandTests(unittest.TestCase):
             return {"train": [{"id": i, "model": "dolly" if i == 4 else "dryvan"} for i in ids]}
         final = train(1, 3, 4, 5)
         request.side_effect = [train(1, 2), {"attaching": 3}, train(1, 3),
-                               {"attaching": 4}, train(1, 3, 4), {"attaching": 5}, final]
-        self.assertEqual(beam.run(**beam.parse(["wagon", "2", "--add"])), final)
+                               {"attaching": 4}, train(1, 3, 4), {"attaching": 5}, final, {"changed": False}]
+        self.assertEqual(beam.run(**beam.parse(["wagon", "2", "--add"]))["train"], final["train"])
+        request.assert_called_with("fitView", player=2, trailer=5)
         self.assertTrue(all(call.kwargs["player"] == 2 for call in request.call_args_list))
         self.assertEqual([c.kwargs["tail"] for c in request.call_args_list if "tail" in c.kwargs], [2, 3, 4])
 
@@ -114,10 +146,12 @@ class CommandTests(unittest.TestCase):
     def test_seat_waits_for_hitch_before_switching_player_two(self, request, sleep):
         final = {"id": 20, "trailer": 30}
         request.side_effect = [{"id": 11}, {"trailer": False}, {}, {"trailer": False},
-                               final, final, final]
-        self.assertEqual(beam.run(**beam.parse(["seat", "2", "--enter", "20", "--trailer", "30"])), final)
+                               final, final, final, {"changed": False}]
+        self.assertEqual(beam.run(**beam.parse(["seat", "2", "--enter", "20", "--trailer", "30"])),
+                         dict(final, camera={"changed": False}))
+        request.assert_called_with("fitView", player=2, trailer=30)
         self.assertTrue(all(call.kwargs["player"] == 2 for call in request.call_args_list))
-        self.assertEqual(request.call_args_list[-2].kwargs,
+        self.assertEqual(request.call_args_list[-3].kwargs,
                          {"player": 2, "previous": 11, "enter": 20, "trailer": 30})
 
     @patch("beam.time.sleep")
@@ -229,8 +263,9 @@ class CommandTests(unittest.TestCase):
         middle = initial + [{"model": "dolly", "id": 3}]
         final = middle + [{"model": "dryvan", "id": 4}]
         request.side_effect = [{"train": initial}, {"attaching": 3}, {"train": initial},
-                               {"train": middle}, {"attaching": 4}, {"train": final}]
+                               {"train": middle}, {"attaching": 4}, {"train": final}, {"changed": False}]
         self.assertEqual(beam.run("train", add=True)["train"], final)
+        request.assert_called_with("fitView", player=1, trailer=4)
         self.assertEqual([c.kwargs["tail"] for c in request.call_args_list if c.args[0] == "extend"],
                          [2, 3])
 
@@ -242,9 +277,9 @@ class CommandTests(unittest.TestCase):
     @patch("beam.request")
     def test_wait_for_specific_trailer(self, request, sleep):
         request.side_effect = [{"attaching": 50, "hitch": "tow_hitch"},
-                               {"trailer": 42}, {"trailer": 50}]
+                               {"trailer": 42}, {"trailer": 50}, {"changed": False}]
         self.assertEqual(beam.run("attach", id=50)["attached"], 50)
-        self.assertEqual([c.args[0] for c in request.call_args_list], ["attach", "status", "status"])
+        self.assertEqual([c.args[0] for c in request.call_args_list], ["attach", "status", "status", "fitView"])
 
     @patch("beam.time.sleep")
     @patch("beam.request")

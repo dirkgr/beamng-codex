@@ -23,6 +23,42 @@ local function view(obj, index, scale)
   return {id=id, previous=old, distance=cam.camDist, mode=core_camera.getActiveCamName(index), context=context}
 end
 
+-- Follow confirmed connections only. Check the seat, camera and hitch in the
+-- same frame as the change so a player switching vehicles keeps their view.
+local function fitView(truck, index, expected)
+  local id, seen = truck:getID(), {}
+  local total, trailers = 0, 0
+  local links = core_trailerRespawn.getTrailerData()
+  local parent = id
+  while links[parent] do
+    local child = links[parent].trailerId
+    check(child ~= id and not seen[child], "Circular train")
+    check((core_vehicles.vehsCouplings[parent] or {})[child], "Unconfirmed hitch")
+    local unit = check(getObjectByID(child), "Missing trailer")
+    local length = unit:getSpawnWorldOOBB():getHalfExtents().y * 2
+    check(length > 0 and length < 100, "Invalid trailer length")
+    total = total + length
+    if unit:getJBeamFilename() ~= "dolly" then trailers = trailers + 1 end
+    seen[child], parent = true, child
+  end
+  check(not expected or seen[expected], "Trailer or player changed")
+  local mode = core_camera.getActiveCamName(index)
+  local result = {id=id, mode=mode, length=total, changed=false}
+  -- Allow a little variation between nominal 40 ft and the physical body.
+  if trailers == 0 or (trailers == 1 and total < 12) or mode ~= "orbit" then return result end
+  local ctx = core_camera.getContextIdForPlayer(index)
+  local cams = check(core_camera.getCameraDataById(id, ctx), "Player camera missing")
+  local cam = check(cams.orbit, "Orbit unavailable")
+  local distance = math.min(120, math.ceil(total + 10))
+  result.previous, result.distance = cam.camDist, cam.camDist
+  if cam.camDist < distance then
+    if cam.camMaxDist and cam.camMaxDist < distance then cam:setMaxDistance(distance) end
+    cam:setDistance(distance)
+    result.distance, result.changed = distance, true
+  end
+  return result
+end
+
 local function bed(obj)
   local nodes = {}
   for _, n in pairs(core_vehicle_manager.getVehicleData(obj:getID()).vdata.nodes) do
@@ -135,10 +171,11 @@ local function extend(list)
 end
 
 function actions.run(data)
-  if data.action~="wagon" and data.action~="view" then return base(data) end
+  if data.action~="wagon" and data.action~="view" and data.action~="fitView" then return base(data) end
   base({action="nearby",radius=1})
   check(type(data.player)=="number" and data.player%1==0 and data.player>=1 and data.player<=4,"Expected player 1-4")
   local truck=check(getPlayerVehicle(data.player-1),"Missing player")
+  if data.action=="fitView" then return fitView(truck,data.player-1,data.trailer) end
   if data.action=="view" then return view(truck,data.player-1,data.scale) end
   local list=chain(truck)
   if not data.add and not data.load then return {train=list} end

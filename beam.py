@@ -79,7 +79,44 @@ def door(id=None, operation=None, names=None):
     raise GatewayError(f"Door {operation} unconfirmed. Latch gaps in metres: {state}")
 
 
-def run(action, **params):
+def fit_view(player, trailer=None):
+    target = {"trailer": trailer} if trailer else {}
+    result = request("fitView", player=player, **target)
+    if result["changed"]:
+        time.sleep(0.5)
+        state = request("view", player=player)
+        if (state["id"] != result["id"] or state["mode"] != "orbit"
+                or abs(state["distance"] - result["distance"]) > 0.05):
+            raise GatewayError(f"Camera change unconfirmed for player {player}: {state}")
+    return result
+
+
+def run(action, keep_camera=False, **params):
+    if action == "view" and params.pop("fit_trailer", False):
+        return fit_view(params["player"])
+    result = execute(action, **params)
+    if keep_camera:
+        return result
+    trailer = None
+    if action == "attach":
+        trailer = result["attached"]
+    elif action == "hitch" or (action == "seat" and params.get("enter")):
+        trailer = result["trailer"]
+    elif action == "carrier" and params.get("replace"):
+        trailer = result["id"]
+    elif action in ("train", "wagon") and params.get("add"):
+        trailer = result["train"][-1]["id"]
+    if trailer:
+        # A camera failure must never invite a second spawn or hitch.
+        try:
+            camera = fit_view(params.get("player", 1), trailer)
+        except (GatewayError, OSError, http.client.HTTPException, ValueError, zipfile.BadZipFile) as exc:
+            camera = {"warning": f"Hitch confirmed. Check the wagon companion and camera: {exc}"}
+        return dict(result, camera=camera)
+    return result
+
+
+def execute(action, **params):
     if action == "hitch":
         player = params["player"]
         truck = request("seat", player=player)["id"]
@@ -305,7 +342,10 @@ def parse(argv):
     hitch.add_argument("--config")
     view = actions.add_parser("view", help="Read or scale a player's orbit camera")
     view.add_argument("player", type=int, choices=range(1, 5))
-    view.add_argument("--scale", type=float)
+    adjustment = view.add_mutually_exclusive_group()
+    adjustment.add_argument("--scale", type=float)
+    adjustment.add_argument("--fit-trailer", action="store_true", default=None,
+                            help="Widen an active orbit view for a long trailer or road train")
     wagon = actions.add_parser("wagon", help="Inspect, extend or load a specific local player's train")
     carrier = actions.add_parser("carrier", help="Fit or operate a player's 48 ft loading ramp trailer")
     carrier.add_argument("player", type=int, choices=range(1, 5))
@@ -366,6 +406,9 @@ def parse(argv):
     source.add_argument("model", nargs="?")
     source.add_argument("--id", type=int)
     attach.add_argument("--config")
+    for command in (attach, hitch, seat, carrier, train, wagon):
+        command.add_argument("--keep-camera", action="store_true", default=None,
+                             help="Skip automatic orbit framing after coupling")
     clear = actions.add_parser("clear", help="Remove gateway spawns except player and coupled vehicles")
     clear.add_argument("id", type=int, nargs="?")
     spawn = actions.add_parser("spawn", help="Place a row relative to a vehicle or at world coordinates")

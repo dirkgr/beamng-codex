@@ -33,6 +33,7 @@ class GatewayTests(unittest.TestCase):
             be = {getPhysicsRunning=function() return true end,
                   enterVehicle=function(_,_,obj) player=obj end}
             fleet = {}
+            function getAllVehicles() return fleet end
             local function create(model,opts)
               local id = #fleet+1
               local obj = {
@@ -66,6 +67,66 @@ class GatewayTests(unittest.TestCase):
             kwargs = {"model": "van", "count": 1, "spacing": 3, **kwargs}
         return self.lua.globals().actions.run(self.lua.table_from(
             dict(action=action, **kwargs), recursive=True))
+
+    def setup_camera(self):
+        self.lua.execute("""
+            FS={fileExists=function() return true end}
+            dofile(root.."/wagon/scripts/codexwagon/modScript.lua")
+            function getPlayerVehicle(i) return fleet[i+1] end
+            core_vehicles.spawnNewVehicle("us_semi",{pos=vec3(10,0,0)})
+            function connect(parent, length, model)
+              local obj=core_vehicles.spawnNewVehicle(model,{pos=vec3(20,0,0)})
+              obj.getSpawnWorldOOBB=function()
+                return {getHalfExtents=function() return vec3(1,length/2,2) end}
+              end
+              links[parent]={trailerId=obj:getID()}
+              core_vehicles.vehsCouplings[parent]={[obj:getID()]=true}
+            end
+            links={}
+            core_trailerRespawn={getTrailerData=function() return links end}
+            mode="orbit"
+            cam={camDist=9.5,camMaxDist=15,
+                 setMaxDistance=function(self,d) self.camMaxDist=d end,
+                 setDistance=function(self,d) self.camDist=math.min(d,self.camMaxDist) end}
+            core_camera={getActiveCamName=function(i) assert(i==1) return mode end,
+              getContextIdForPlayer=function(i) assert(i==1) return "splitscreen1" end,
+              getCameraDataById=function(id,ctx)
+                assert(id==2 and ctx=="splitscreen1")
+                return {orbit=cam}
+              end}
+        """)
+
+    def test_fit_only_widens_selected_camera_once(self):
+        self.setup_camera()
+        self.lua.execute('connect(2,40*0.3048,"dryvan")')
+        state = self.run_lua("fitView", player=2, trailer=3)
+        self.assertTrue(state.changed)
+        self.assertEqual(self.lua.eval("cam.camDist"), 23)
+        self.assertFalse(self.run_lua("fitView", player=2, trailer=3).changed)
+        self.lua.execute("cam.camDist=40")
+        self.assertFalse(self.run_lua("fitView", player=2).changed)
+        self.assertEqual(self.lua.eval("cam.camDist"), 40)
+
+    def test_fit_skips_short_unhitched_and_non_orbit_views(self):
+        self.setup_camera()
+        self.assertFalse(self.run_lua("fitView", player=2).changed)
+        self.lua.execute('connect(2,8.5,"dryvan")')
+        self.assertFalse(self.run_lua("fitView", player=2, trailer=3).changed)
+        self.lua.execute('connect(3,3,"dolly"); connect(4,8.5,"dryvan"); mode="driver"')
+        self.assertFalse(self.run_lua("fitView", player=2, trailer=5).changed)
+        self.assertEqual(self.lua.eval("cam.camDist"), 9.5)
+        self.lua.execute('mode="orbit"')
+        self.assertEqual(self.run_lua("fitView", player=2, trailer=5).distance, 30)
+
+    def test_camera_rejects_changed_or_unverified_hitches(self):
+        self.setup_camera()
+        self.lua.execute('connect(2,16,"flatbed")')
+        with self.assertRaisesRegex(LuaError, "Trailer or player changed"):
+            self.run_lua("fitView", player=2, trailer=4)
+        self.lua.execute("core_vehicles.vehsCouplings[2]={}")
+        with self.assertRaisesRegex(LuaError, "Unconfirmed hitch"):
+            self.run_lua("fitView", player=2, trailer=3)
+        self.assertEqual(self.lua.eval("cam.camDist"), 9.5)
 
     def test_world_row_and_anchor(self):
         row = self.run_lua(at=[30, 40, 9], heading=90, count=3, along=True, level="test")
