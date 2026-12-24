@@ -18,7 +18,8 @@ class PackageTests(unittest.TestCase):
             deploy.deploy(path)
             original = path.read_bytes()
             for install, name in ((deploy.circuit, "codexcircuit"), (deploy.sprint, "codexrunup"),
-                                  (deploy.seats, "codexseats"), (deploy.wagon, "codexwagon")):
+                                  (deploy.seats, "codexseats"), (deploy.wagon, "codexwagon"),
+                                  (deploy.carrier, "codexcarrier")):
                 install(path)
                 package = path.with_name(name + ".zip")
                 with zipfile.ZipFile(package) as archive:
@@ -73,6 +74,18 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_carrier_waits_for_correct_hitch_then_road_contact(self, request, sleep):
+        down = {"id": 52, "reach": 4.1, "tipHeight": 0.05}
+        request.side_effect = [{"id": 11}, {"attaching": 52}, {"id": 11, "trailer": False},
+                               {"id": 11, "trailer": 52}, {"id": 52}, dict(down, tipHeight=1), down]
+        result = beam.run(**beam.parse(["carrier", "2", "--replace", "9", "13", "21", "--lower"]))
+        self.assertEqual(result, down)
+        self.assertEqual(request.call_args_list[1].kwargs,
+                         {"player": 2, "truck": 11, "replace": [9, 13, 21]})
+        self.assertEqual(request.call_args_list[4].kwargs, {"player": 2, "operation": "lower"})
+
     @patch("beam.time.sleep")
     @patch("beam.request")
     def test_wagon_fits_hitch_before_dolly_and_second_van(self, request, sleep):

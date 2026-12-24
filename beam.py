@@ -80,6 +80,32 @@ def door(id=None, operation=None, names=None):
 
 
 def run(action, **params):
+    if action == "carrier":
+        player = params["player"]
+        if params.get("replace"):
+            truck = request("seat", player=player)["id"]
+            result = request("carrier", player=player, truck=truck, replace=params["replace"])
+            for _ in range(24):
+                time.sleep(0.3)
+                seat = request("seat", player=player)
+                if seat["id"] == truck and seat["trailer"] == result["attaching"]:
+                    break
+            else:
+                raise GatewayError(f"Check the fifth wheel before continuing: {result}")
+        op = params.get("operation", "inspect")
+        state = request("carrier", player=player, operation=op)
+        if op == "inspect":
+            return state
+        for _ in range(36):
+            time.sleep(0.4)
+            current = request("carrier", player=player, operation="inspect")
+            if current["id"] != state["id"]:
+                raise GatewayError("Ramp trailer changed while moving the ramp")
+            if op == "lower" and current["reach"] > 3.7 and abs(current["tipHeight"]) < 0.15:
+                return current
+            if op == "raise" and current["gap"] < 0.04:
+                return current
+        raise GatewayError(f"Ramp {op} unconfirmed. Check the trailer: {current}")
     if action == "view" and "scale" in params:
         first = request("view", **params)
         time.sleep(0.5)
@@ -267,6 +293,13 @@ def parse(argv):
     view.add_argument("player", type=int, choices=range(1, 5))
     view.add_argument("--scale", type=float)
     wagon = actions.add_parser("wagon", help="Inspect, extend or load a specific local player's train")
+    carrier = actions.add_parser("carrier", help="Fit or operate a player's 48 ft loading ramp trailer")
+    carrier.add_argument("player", type=int, choices=range(1, 5))
+    carrier.add_argument("--replace", type=int, nargs="+", metavar="ID",
+                         help="Replace the listed gateway trailer and dolly IDs with a ramp trailer")
+    ramp = carrier.add_mutually_exclusive_group()
+    for verb in ("lower", "raise"):
+        ramp.add_argument("--" + verb, action="store_const", const=verb, dest="operation")
     wagon.add_argument("player", type=int, choices=range(1, 5))
     op = wagon.add_mutually_exclusive_group()
     op.add_argument("--add", action="store_true")

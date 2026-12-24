@@ -82,6 +82,12 @@ Install with `python deploy.py seats-install`. Check players individually with `
 
 With `python deploy.py wagon-install`, use `python beam.py view 2 --scale 2` to double Player 2's orbit distance. Use `python beam.py wagon 2` to check couplings and hay counts. While stopped with space behind, `python beam.py wagon 2 --add` extends a modern fifth-wheel train. It can replace an empty gateway dry van with a matching hitch-equipped copy. Use `python beam.py wagon 2 --load ID` once per empty dry van for a loose layer of round bales. Inspect the chain again and use `door --id ID` to operate the chosen trailer. Remove with `python deploy.py wagon-remove` while the game is closed.
 
+### Enclosed car transport
+
+With the seats companion installed, use `python deploy.py carrier-install`. Stop on level ground with the loading area clear. Check the vehicle IDs with `seat 2`, `wagon 2` and `status`. For a requested replacement, `python beam.py carrier 2 --replace FIRST_ID DOLLY_ID LAST_ID --lower` swaps the listed gateway trailers and dolly for a 48 ft ramp dry van. Use actual IDs, starting with the connected trailer. This removes nearby gateway bales, including any in the approach. It leaves the tractor and player assignments in place.
+
+Use `python beam.py carrier 2` to read ramp reach and tip heights in metres. Use `--lower` or `--raise` without `--replace` to operate the existing trailer while stopped. Check the ramp is clear before raising it. The vehicle inside remains loose. Use `python deploy.py carrier-remove` with the game closed to uninstall this companion.
+
 ## Road trains
 
 The optional `codexroadtrain.zip` companion adds `python beam.py train` to inspect every coupled unit. Use `python beam.py train --add` while stopped with physics running and clear space behind you. Each call appends one 28-foot dry van, inserting a converter dolly if the last trailer has a pintle hitch. Start with a modern fifth-wheel tractor. Check the chain after each addition. A failed attachment can leave a loose unit, so inspect `nearby` before retrying.
