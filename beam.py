@@ -80,6 +80,16 @@ def door(id=None, operation=None, names=None):
 
 
 def run(action, **params):
+    if action == "hitch":
+        player = params["player"]
+        truck = request("seat", player=player)["id"]
+        trailer = request("seatHitch", truck=truck, **params)["attaching"]
+        for _ in range(20):
+            time.sleep(0.3)
+            seat = request("seat", player=player)
+            if seat["id"] == truck and seat["trailer"] == trailer:
+                return seat
+        raise GatewayError(f"Check player {player} and trailer {trailer} before retrying")
     if action == "carrier":
         player = params["player"]
         if params.get("replace"):
@@ -289,6 +299,10 @@ def parse(argv):
     seat.add_argument("player", type=int, choices=range(1, 5))
     seat.add_argument("--enter", type=int, help="Unoccupied gateway vehicle ID")
     seat.add_argument("--trailer", type=int, help="Attach this fifth-wheel trailer first")
+    hitch = actions.add_parser("hitch", help="Hitch a fresh fifth-wheel trailer to one player's tractor")
+    hitch.add_argument("player", type=int, choices=range(1, 5))
+    hitch.add_argument("model")
+    hitch.add_argument("--config")
     view = actions.add_parser("view", help="Read or scale a player's orbit camera")
     view.add_argument("player", type=int, choices=range(1, 5))
     view.add_argument("--scale", type=float)

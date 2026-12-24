@@ -84,6 +84,8 @@ With `python deploy.py wagon-install`, use `python beam.py view 2 --scale 2` to 
 
 ### Enclosed car transport
 
+To hitch a new trailer without switching seats, install the seats companion and run `python deploy.py hitch-install`. Stop the tractor with clear space behind it, then run `python beam.py hitch 2 dryvan --config 48ft_loadingramp` for Player 2. This checks the modern fifth-wheel connection. Use `python deploy.py hitch-remove` with the game closed to remove the companion.
+
 With the seats companion installed, use `python deploy.py carrier-install`. Stop on level ground with the loading area clear. Check the vehicle IDs with `seat 2`, `wagon 2` and `status`. For a requested replacement, `python beam.py carrier 2 --replace FIRST_ID DOLLY_ID LAST_ID --lower` swaps the listed gateway trailers and dolly for a 48 ft ramp dry van. Use actual IDs, starting with the connected trailer. This removes nearby gateway bales, including any in the approach. It leaves the tractor and player assignments in place.
 
 Use `python beam.py carrier 2` to read ramp reach and tip heights in metres. Use `--lower` or `--raise` without `--replace` to operate the existing trailer while stopped. Check the ramp is clear before raising it. The vehicle inside remains loose. Use `python deploy.py carrier-remove` with the game closed to uninstall this companion.
