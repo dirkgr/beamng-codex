@@ -17,7 +17,8 @@ class PackageTests(unittest.TestCase):
             path = Path(tmp) / deploy.NAME
             deploy.deploy(path)
             original = path.read_bytes()
-            for install, name in ((deploy.circuit, "codexcircuit"), (deploy.sprint, "codexrunup")):
+            for install, name in ((deploy.circuit, "codexcircuit"), (deploy.sprint, "codexrunup"),
+                                  (deploy.seats, "codexseats")):
                 install(path)
                 package = path.with_name(name + ".zip")
                 with zipfile.ZipFile(package) as archive:
@@ -72,6 +73,17 @@ class PackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    @patch("beam.time.sleep")
+    @patch("beam.request")
+    def test_seat_waits_for_hitch_before_switching_player_two(self, request, sleep):
+        final = {"id": 20, "trailer": 30}
+        request.side_effect = [{"id": 11}, {"trailer": False}, {}, {"trailer": False},
+                               final, final, final]
+        self.assertEqual(beam.run(**beam.parse(["seat", "2", "--enter", "20", "--trailer", "30"])), final)
+        self.assertTrue(all(call.kwargs["player"] == 2 for call in request.call_args_list))
+        self.assertEqual(request.call_args_list[-2].kwargs,
+                         {"player": 2, "previous": 11, "enter": 20, "trailer": 30})
+
     @patch("beam.time.sleep")
     @patch("beam.request")
     def test_door_keeps_initial_target_and_checks_all_gaps(self, request, sleep):

@@ -80,6 +80,24 @@ def door(id=None, operation=None, names=None):
 
 
 def run(action, **params):
+    if action == "seat" and "enter" in params:
+        player, truck = params["player"], params["enter"]
+        previous = request("seat", player=player)["id"]
+        trailer = params.get("trailer")
+        if trailer and request("seat", player=player, check=truck)["trailer"] != trailer:
+            request("seat", player=player, hitch=truck, trailer=trailer)
+            for _ in range(20):
+                time.sleep(0.3)
+                if request("seat", player=player, check=truck)["trailer"] == trailer:
+                    break
+            else:
+                raise GatewayError("Hitch unconfirmed. Seat left unchanged.")
+        request("seat", **params, previous=previous)
+        time.sleep(0.5)
+        result = request("seat", player=player)
+        if result["id"] != truck or (trailer and result["trailer"] != trailer):
+            raise GatewayError(f"Check player {player}: {result}")
+        return result
     if action == "door":
         return door(**params)
     if action == "parts":
@@ -218,6 +236,10 @@ def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("status", help="Read player, hitch, trailer, traffic and gateway objects")
+    seat = actions.add_parser("seat", help="Inspect or switch one local player")
+    seat.add_argument("player", type=int, choices=range(1, 5))
+    seat.add_argument("--enter", type=int, help="Unoccupied gateway vehicle ID")
+    seat.add_argument("--trailer", type=int, help="Attach this fifth-wheel trailer first")
     actions.add_parser("finish", help="Inspect the Hirochi finish line trailer").add_argument(
         "--place", action="store_true", help="Set an empty 53 ft dry van across hr_start")
     actions.add_parser("sprint", help="Inspect run-up and truck load at Hirochi").add_argument(
@@ -292,6 +314,8 @@ def parse(argv):
     spawn.add_argument("--along", action="store_true", help="Line up front to back")
     spawn.add_argument("--enter", action="store_true", help="Switch into the new vehicle")
     args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
+    if args["action"] == "seat" and "trailer" in args and "enter" not in args:
+        parser.error("--trailer requires --enter")
     if args["action"] == "door":
         for verb in ("open", "close"):
             if verb in args:

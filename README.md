@@ -76,6 +76,10 @@ python beam.py door --id 1234 --close cargoDoorRLCoupler
 
 Omit the ID for the player. Use names from the vehicle's own readout. This works with recognized advanced coupler controllers that expose measurable latch nodes. The client checks gaps in metres. An open gap confirms movement, and a small closing gap confirms proximity. Damage or obstructions can prevent latching.
 
+## Local split-screen
+
+Install with `python deploy.py seats-install`. Check players individually with `python beam.py seat 1` and `python beam.py seat 2`. Spawn a vehicle without `--enter`. Use `python beam.py seat 2 --enter 1234` with the actual unoccupied gateway ID. To connect a matching fifth-wheel trailer before entry, add `--trailer 5678` with its spawned ID. The old vehicle remains in the world. Other commands default to Player 1. Remove this companion with `python deploy.py seats-remove` while the game is closed.
+
 ## Road trains
 
 The optional `codexroadtrain.zip` companion adds `python beam.py train` to inspect every coupled unit. Use `python beam.py train --add` while stopped with physics running and clear space behind you. Each call appends one 28-foot dry van, inserting a converter dolly if the last trailer has a pintle hitch. Start with a modern fifth-wheel tractor. Check the chain after each addition. A failed attachment can leave a loose unit, so inspect `nearby` before retrying.
